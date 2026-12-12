@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TelcoWorkspace</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
+    <nav>
+      <a href="#/dashboard" data-route="dashboard"><span class="ico">▦</span> Dashboard</a>
+      <div class="nav-label">Menu Layanan</div>
+      <a href="#/radio" data-route="radio"><span class="dot radio"></span> Radio Komunikasi Hytera</a>
+      <a href="#/fiber" data-route="fiber"><span class="dot fiber"></span> Fiber Optic</a>
+      <a href="#/tower" data-route="tower"><span class="dot tower"></span> Tower Telekomunikasi</a>
+      <div class="nav-label">Akun</div>
+      <a href="#/users" data-route="users" id="navUsers" hidden><span class="ico">👥</span> Pengguna</a>
+      <a href="#/profil" data-route="profil"><span class="ico">⚙</span> Profil</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div id="userBox"></div>
+      <button class="btn ghost block" id="logoutBtn">Keluar</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="btn ghost menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Dashboard</h1>
+    </header>
+    <section id="view"></section>
+  </main>
+
+  <dialog id="modal">
+    <form method="dialog" id="modalForm">
+      <h3 id="modalTitle"></h3>
+      <div id="modalBody" class="form-grid"></div>
+      <div class="error" id="modalErr"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="modalCancel">Batal</button>
+        <button type="submit" class="btn primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

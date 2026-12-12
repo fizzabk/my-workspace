@@ -1,0 +1,28 @@
+{
+  "name": "telco-workspace",
+  "version": "1.0.0",
+  "description": "Workspace web: Radio Hytera, Fiber Optic, Tower Telekomunikasi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fizzabk/my-workspace.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/fizzabk/my-workspace/issues"
+  },
+  "homepage": "https://github.com/fizzabk/my-workspace#readme",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

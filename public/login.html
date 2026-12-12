@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — TelcoWorkspace</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-page">
+  <div class="login-wrap">
+    <div class="login-hero">
+      <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
+      <h1>Satu workspace untuk bisnis telekomunikasi Anda.</h1>
+      <ul class="hero-list">
+        <li><span class="dot radio"></span>Radio Komunikasi Hytera</li>
+        <li><span class="dot fiber"></span>Fiber Optic</li>
+        <li><span class="dot tower"></span>Tower Telekomunikasi</li>
+      </ul>
+    </div>
+    <form class="login-card" id="loginForm">
+      <h2>Masuk</h2>
+      <p class="muted">Gunakan akun yang diberikan administrator.</p>
+      <label>Email
+        <input type="email" name="email" required autocomplete="username" placeholder="nama@perusahaan.com">
+      </label>
+      <label>Password
+        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+      </label>
+      <div class="error" id="err"></div>
+      <button type="submit" class="btn primary block">Masuk</button>
+      <p class="hint">Akun awal: <code>admin@workspace.local</code> / <code>admin123</code></p>
+    </form>
+  </div>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.textContent = '';
+      const body = Object.fromEntries(new FormData(e.target));
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.ok) location.href = '/app';
+      else err.textContent = (await r.json()).error || 'Login gagal';
+    });
+  </script>
+</body>
+</html>
