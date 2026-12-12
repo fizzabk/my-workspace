@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TelcoWorkspace</title>
+<meta name="claude:search" content="Platform belajar telekomunikasi dengan login, dashboard progres, dan tiga modul: Radio Komunikasi Hytera, Fiber Optic, dan Tower Telekomunikasi. Tiap modul berisi bab materi lengkap dengan rumus, tabel, diagram, contoh soal, kuis pilihan ganda, catatan pribadi, dan glosarium istilah. Tampilan sidebar gelap dengan warna oranye, toska, dan ungu. Mirip LMS atau e-learning kursus teknik.">
+<style>
+
+:root{color-scheme:light}
+:root {
+  --bg: #f4f6fb; --panel: #fff; --text: #172033; --muted: #6b7487; --line: #e4e8f0;
+  --primary: #1f5eff; --primary-d: #1447cc; --danger: #e0344b;
+  --radio: #ff7a1a; --fiber: #12a8a0; --tower: #7b4dff;
+  --side: #0f1a2e; --side-text: #c7d0e3;
+  --r: 12px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.05);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+a { color: inherit; text-decoration: none; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #eef1f7; padding: 1px 6px; border-radius: 6px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.error { color: var(--danger); font-size: 13px; min-height: 18px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dot.radio { background: var(--radio); } .dot.fiber { background: var(--fiber); } .dot.tower { background: var(--tower); }
+
+/* buttons */
+.btn { border: 1px solid var(--line); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn:hover { background: #f1f4fa; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-d); }
+.btn.danger { color: var(--danger); }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.sm { padding: 4px 10px; font-size: 12.5px; }
+.btn.block { width: 100%; }
+
+/* login */
+.login-page { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(135deg, #0f1a2e, #1b2f57 60%, #1f5eff); padding: 20px; }
+.login-wrap { display: grid; grid-template-columns: 1.1fr 1fr; max-width: 900px; width: 100%; gap: 40px; align-items: center; }
+.login-hero { color: #fff; }
+.login-hero h1 { font-size: 32px; line-height: 1.2; margin: 18px 0; }
+.hero-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 15px; }
+.hero-list li { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; }
+.logo { color: #5b8cff; font-size: 22px; }
+.login-card { background: #fff; border-radius: 16px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.3); display: grid; gap: 14px; }
+.login-card h2 { margin: 0; }
+.login-card .muted { margin: -8px 0 4px; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; text-align: center; }
+label { display: grid; gap: 5px; font-weight: 600; font-size: 13px; }
+input, select, textarea { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--text); font-weight: 400; }
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(31,94,255,.25); border-color: var(--primary); }
+
+/* layout */
+.sidebar { position: fixed; inset: 0 auto 0 0; width: 260px; background: var(--side); color: var(--side-text); display: flex; flex-direction: column; padding: 20px 14px; z-index: 20; }
+.sidebar .brand { color: #fff; padding: 0 10px 20px; }
+.sidebar nav { display: grid; gap: 2px; flex: 1; align-content: start; }
+.sidebar nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; }
+.sidebar nav a:hover { background: rgba(255,255,255,.06); color: #fff; }
+.sidebar nav a.active { background: rgba(91,140,255,.18); color: #fff; }
+.ico { width: 16px; text-align: center; }
+.nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .5; padding: 16px 12px 6px; }
+.sidebar-foot { border-top: 1px solid rgba(255,255,255,.08); padding-top: 14px; display: grid; gap: 10px; }
+.sidebar-foot b { color: #fff; } .sidebar-foot .muted { color: #8792a8; }
+.sidebar-foot .btn { color: var(--side-text); border-color: rgba(255,255,255,.15); }
+.sidebar-foot .btn:hover { background: rgba(255,255,255,.06); }
+.main { margin-left: 260px; padding: 24px 32px 48px; }
+.topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.topbar h1 { margin: 0; font-size: 24px; }
+.menu-btn { display: none; font-size: 20px; }
+
+/* dashboard */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.stat { background: var(--panel); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow); display: grid; }
+.stat span { color: var(--muted); font-size: 12.5px; } .stat b { font-size: 22px; }
+.section-title { font-size: 16px; margin: 28px 0 12px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { background: var(--panel); border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); border-top: 4px solid; transition: transform .15s; display: block; }
+.card:hover { transform: translateY(-2px); }
+.card.radio { border-color: var(--radio); } .card.fiber { border-color: var(--fiber); } .card.tower { border-color: var(--tower); }
+.card h3 { margin: 10px 0 4px; } .card p { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+.card-ico { font-size: 26px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: #f2f4f9; flex: none; }
+.card-meta { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.card-meta span { display: block; color: var(--muted); font-size: 11.5px; } .card-meta b { font-size: 14px; }
+.panel { background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); }
+.pad { padding: 20px; } .narrow { max-width: 480px; }
+.activity { list-style: none; margin: 0; padding: 8px 20px; }
+.activity li { padding: 10px 0; border-bottom: 1px solid var(--line); } .activity li:last-child { border: 0; }
+.activity .muted { float: right; }
+
+/* modul */
+.modul-head { display: flex; gap: 14px; align-items: center; background: var(--panel); padding: 18px 20px; border-radius: var(--r); box-shadow: var(--shadow); border-left: 5px solid; }
+.modul-head.radio { border-color: var(--radio); } .modul-head.fiber { border-color: var(--fiber); } .modul-head.tower { border-color: var(--tower); }
+.modul-head h2 { margin: 0; font-size: 18px; } .modul-head p { margin: 2px 0 0; }
+.toolbar { display: flex; gap: 12px; align-items: center; margin: 18px 0 12px; justify-content: space-between; flex-wrap: wrap; }
+.tabs { display: flex; background: #e8ecf4; padding: 4px; border-radius: 10px; }
+.tab { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tab.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }
+.search { flex: 1; max-width: 320px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fafbfe; }
+.r { text-align: right; white-space: nowrap; }
+.spec { max-width: 260px; color: var(--muted); font-size: 12.5px; }
+.act { white-space: nowrap; text-align: right; } .act .btn + .btn { margin-left: 6px; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #eef1f7; font-size: 12px; font-weight: 600; }
+.badge.warn { background: #fff1e6; color: #c2570c; }
+.progress { height: 6px; background: #e8ecf4; border-radius: 99px; overflow: hidden; width: 110px; }
+.progress i { display: block; height: 100%; background: var(--primary); }
+.status { padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.s-Perencanaan { background: #eef1f7; color: #4b5568; }
+.s-Berjalan { background: #e6efff; color: #1447cc; }
+.s-Selesai { background: #e3f7ee; color: #0f7a4a; }
+.s-Ditunda { background: #fdecee; color: #b4232f; }
+
+/* modal & toast */
+dialog { border: 0; border-radius: 16px; padding: 24px; width: min(640px, 94vw); box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(15,26,46,.5); }
+dialog h3 { margin: 0 0 16px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-grid.one { grid-template-columns: 1fr; margin-top: 16px; }
+.form-grid .wide { grid-column: 1 / -1; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+#toast { position: fixed; bottom: 24px; right: 24px; background: #172033; color: #fff; padding: 12px 18px; border-radius: 10px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 50; }
+#toast.show { opacity: 1; transform: none; } #toast.err { background: var(--danger); }
+
+/* responsive */
+@media (max-width: 1000px) { .cards { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+  .login-wrap { grid-template-columns: 1fr; } .login-hero h1 { font-size: 24px; }
+  .sidebar { transform: translateX(-100%); transition: transform .2s; }
+  .sidebar.open { transform: none; }
+  .main { margin-left: 0; padding: 16px; }
+  .menu-btn { display: inline-block; }
+  .form-grid { grid-template-columns: 1fr; }
+  .search { max-width: none; }
+}
+*{min-width:0}
+body{overflow-x:clip}
+.demo-note{background:#fff7e6;border:1px solid #ffd591;color:#874d00;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:12px}.stack td:empty{display:none}.stack td.act{padding-inline-start:0}.stack td.act::before{display:none}}
+#loginView[hidden],#appView[hidden]{display:none}
+.confirm-text{margin:0 0 8px}
+
+.main{max-width:1240px}
+.prog{height:8px;background:#e8ecf4;border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:99px}
+.radio .prog i,.prog.radio i{background:var(--radio)}.fiber .prog i,.prog.fiber i{background:var(--fiber)}.tower .prog i,.prog.tower i{background:var(--tower)}
+.prog.all i{background:var(--primary)}
+.hero-learn{background:var(--side);color:#fff;border-radius:16px;padding:28px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:center}
+.hero-learn h2{font-size:30px;line-height:1.15;margin:0 0 8px}.hero-learn p{color:#c7d0e3;margin:0 0 16px}
+.hero-learn .prog{background:rgba(255,255,255,.15);height:10px}
+.hero-learn .big{font-size:44px;font-weight:800;line-height:1}
+.next-card{background:rgba(255,255,255,.07);border-radius:12px;padding:16px;display:grid;gap:6px}
+.next-card .btn{justify-self:start;margin-top:6px}
+.cards.four{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:760px){.cards.four{grid-template-columns:minmax(0,1fr)}}
+.card-meta.three{grid-template-columns:1fr 1fr 1fr}
+.bab-list{display:grid;gap:10px}
+.bab-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);border:2px solid transparent}
+.bab-item:hover{border-color:#d5dcf0}
+.bab-no{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:#f2f4f9}
+.bab-item.done .bab-no{color:#fff}.radio .bab-item.done .bab-no{background:var(--radio)}.fiber .bab-item.done .bab-no{background:var(--fiber)}.tower .bab-item.done .bab-no{background:var(--tower)}
+.bab-item h4{margin:0;font-size:15.5px}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eef1f7;color:#4b5568;white-space:nowrap}
+.chip.ok{background:#e3f7ee;color:#0f7a4a}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.side-panel{position:sticky;top:20px;display:grid;gap:14px}
+.article{background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);padding:28px 32px;font-size:16px;line-height:1.7}
+.article h2{font-size:26px;line-height:1.2;margin:0 0 6px}
+.article h3{font-size:19px;margin:30px 0 10px;padding-top:6px}
+.article p,.article li{max-width:72ch}
+.article table{margin:12px 0 18px;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+.article th{background:#f6f8fc;text-transform:none;letter-spacing:0;font-size:13px;color:#3b4456}
+.article td,.article th{padding:9px 12px}
+.article blockquote{margin:12px 0;padding:12px 16px;background:#f6f8fc;border-left:4px solid var(--primary);border-radius:8px}
+.article code{font-size:13px}
+.box{border-radius:10px;padding:12px 16px;margin:14px 0;font-size:15px}
+.box.tip{background:#e9f7f1;border:1px solid #b5e5cf}
+.box.warn{background:#fff4e5;border:1px solid #ffd08a}
+.box.rumus{background:#eef2ff;border:1px solid #c9d4ff;font-family:ui-monospace,Menlo,monospace;font-size:14.5px;overflow-x:auto}
+.diagram{display:block;width:100%;max-width:640px;height:auto;margin:14px 0;color:#3b4456}
+.tujuan{background:#f6f8fc;border-radius:10px;padding:14px 18px;margin:16px 0}
+.tujuan h4{margin:0 0 6px}.tujuan ul{margin:0;padding-left:20px}
+table.warna td i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+table.fonetik td{font-size:13px;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.steps div{background:#f4f1ff;border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px}
+.steps b{width:28px;height:28px;border-radius:50%;background:var(--tower);color:#fff;display:grid;place-items:center;flex:none}
+.quiz{margin-top:30px;border-top:2px solid var(--line);padding-top:10px}
+.q{margin:18px 0}.q p{font-weight:600;margin:0 0 8px}
+.opts{display:grid;gap:6px}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;min-height:44px;font-weight:400;font-size:15px}
+.opt:hover{background:#f8f9fd}.opt input{margin:0}
+.opt.sel{border-color:var(--primary);background:#f1f5ff}
+.opt.benar{border-color:#19a463;background:#e9f7f1}.opt.salah{border-color:var(--danger);background:#fdecee}
+.expl{font-size:14px;margin-top:6px;padding:8px 12px;border-radius:8px;background:#f6f8fc}
+.score{font-size:18px;font-weight:700;margin:10px 0}
+.notes textarea{width:100%;min-height:150px;resize:vertical;font-size:16px}
+.saved{font-size:12px;color:var(--muted);min-height:16px}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.glos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.glos div{background:var(--panel);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);font-size:14px}
+.glos b{display:block;margin-bottom:2px}
+.topsearch{margin-left:auto;width:min(320px,45vw)}
+.result{display:block;background:var(--panel);border-radius:10px;padding:12px 16px;box-shadow:var(--shadow);margin-bottom:8px}
+.result small{color:var(--muted)}
+mark{background:#fff1a8;padding:0 2px;border-radius:3px}
+.demo-note{background:#eef2ff;border:1px solid #c9d4ff;color:#26357a;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+#loginView[hidden],#appView[hidden]{display:none}
+:focus-visible{outline:3px solid rgba(31,94,255,.45);outline-offset:2px}
+:root{--zte:#e0344b}
+.dot.zte{background:var(--zte)}.card.zte{border-color:var(--zte)}.modul-head.zte{border-color:var(--zte)}
+.zte .prog i,.prog.zte i{background:var(--zte)}.zte .bab-item.done .bab-no{background:var(--zte)}
+.card.zte .card-ico{background:#fdecee}
+.anim-box{border:2px solid #d5dcf0;border-radius:14px;padding:14px 16px;margin:24px 0;background:#fbfcff}
+.anim-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.anim-desc{margin:6px 0 10px}
+.anim-stage{border-radius:10px;overflow:hidden;background:#fff}
+.anim-svg{margin:0;max-width:none}
+.anim-ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin-top:12px}
+.ctl{display:block;font-size:13px;font-weight:600}.ctl output{font-weight:800}.ctl input[type=range]{display:block;width:100%;padding:0;height:32px;margin-top:4px}
+.ctl.chk{display:flex;gap:8px;align-items:center}.ctl.chk input{width:20px;height:20px}
+.anim-read{margin-top:10px;font-size:14px;background:#eef2ff;border-radius:8px;padding:8px 12px;min-height:38px}
+.article pre{background:#0f1a2e;color:#d8e2ff;border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5}
+.article pre code{background:none;color:inherit;padding:0}
+.calc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.calc h3{margin:0 0 10px;font-size:16px}
+.calc-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.calc-in label{font-size:12px;font-weight:600}.calc-in input{font-size:16px;padding:7px 10px}
+.calc-out{margin:12px 0 10px;display:grid;gap:6px}
+.res{display:flex;justify-content:space-between;gap:10px;background:#f4f6fb;border-radius:8px;padding:7px 10px;font-size:14px}
+.res.good{background:#e3f7ee}.res.bad{background:#fdecee}
+.calc-nav{display:flex;gap:8px;margin:10px 0}.calc-nav .chip{font-size:14px;padding:6px 14px}
+@media (max-width:760px){.calc-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.side-panel{position:static}.hero-learn{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.article{padding:20px 16px}.topbar{flex-wrap:wrap}.topsearch{width:100%;order:3}.hero-learn h2{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loginView" class="login-page">
+  <div class="login-wrap">
+    <div class="login-hero">
+      <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
+      <h1>Belajar telekomunikasi dari dasar sampai lapangan.</h1>
+      <ul class="hero-list">
+        <li><span class="dot zte"></span>Dasar Jaringan Telkomsel × ZTE</li>
+        <li><span class="dot radio"></span>Radio Komunikasi Hytera</li>
+        <li><span class="dot fiber"></span>Fiber Optic</li>
+        <li><span class="dot tower"></span>Tower Telekomunikasi</li>
+        <li>Studi kasus tambang & smelter · animasi · kalkulator</li>
+      </ul>
+    </div>
+    <form class="login-card" id="loginForm">
+      <h2>Masuk</h2>
+      <p class="muted">Akun demo sudah terisi, tinggal klik Masuk.</p>
+      <label>Email<input type="email" name="email" required value="admin@workspace.local"></label>
+      <label>Password<input type="password" name="password" required value="admin123"></label>
+      <div class="error" id="err"></div>
+      <button type="submit" class="btn primary block">Masuk</button>
+      <p class="hint">Akun demo: <code>admin@workspace.local</code> / <code>admin123</code></p>
+    </form>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
+    <nav>
+      <a href="#dashboard" data-route="dashboard"><span class="ico">▦</span> Dashboard</a>
+      <div class="nav-label">Modul Pembelajaran</div>
+      <a href="#zte" data-route="zte"><span class="dot zte"></span> Dasar Telkomsel × ZTE</a>
+      <a href="#radio" data-route="radio"><span class="dot radio"></span> Radio Komunikasi Hytera</a>
+      <a href="#fiber" data-route="fiber"><span class="dot fiber"></span> Fiber Optic</a>
+      <a href="#tower" data-route="tower"><span class="dot tower"></span> Tower Telekomunikasi</a>
+      <div class="nav-label">Referensi</div>
+      <a href="#kalkulator" data-route="kalkulator"><span class="ico">∑</span> Kalkulator</a>
+      <a href="#glosarium" data-route="glosarium"><span class="ico">Aa</span> Glosarium</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div><b>Administrator</b><div class="muted">admin@workspace.local</div></div>
+      <button class="btn ghost block" id="logoutBtn">Keluar</button>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="btn ghost menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Dashboard</h1>
+      <input class="topsearch" id="search" type="search" placeholder="Cari materi atau istilah…" aria-label="Cari materi">
+    </header>
+    <div class="demo-note" id="note">Memuat progres belajar…</div>
+    <section id="view"></section>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script src="materi/radio.js"></script>
+<script src="materi/fiber.js"></script>
+<script src="materi/tower.js"></script>
+<script src="materi/zte.js"></script>
+<script src="materi/kasus.js"></script>
+<script src="fitur.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const M = window.MATERI;
+const SLUGS = ['zte', 'radio', 'fiber', 'tower'];
+const F = window.FITUR;
+const BAB = {};
+SLUGS.forEach((s) => M[s].bab.forEach((b, i) => { BAB[b.id] = { ...b, slug: s, no: i + 1 }; }));
+
+// ---------- progress store ----------
+let PROG = {};
+let db = null, uid = null, mode = 'loading';
+const LS = 'tw-progres-v1';
+const fromLS = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
+const toLS = () => { try { localStorage.setItem(LS, JSON.stringify(PROG)); } catch {} };
+
+function setNote() {
+  $('#note').textContent = mode === 'db'
+    ? 'Progres, nilai kuis dan catatanmu tersimpan otomatis di akunmu dan ikut terupdate di semua perangkat.'
+    : mode === 'local'
+      ? 'Progres disimpan di browser ini saja (penyimpanan online tidak tersedia).'
+      : 'Memuat progres belajar…';
+}
+
+function useLocal() {
+  if (mode !== 'loading') return;
+  mode = 'local'; PROG = fromLS(); setNote(); render();
+}
+const loadTimer = setTimeout(useLocal, 10000);
+
+(async () => {
+  try {
+    db = window.claude ? await window.claude.use('db') : null;
+    const user = window.claude ? await window.claude.use('user') : null;
+    uid = user ? await user.id() : null;
+  } catch { db = null; }
+  if (!db || !uid) { clearTimeout(loadTimer); useLocal(); return; }
+  db.collection('data/users/' + uid).onSnapshot((snap) => {
+    const next = {};
+    snap.docs.forEach((d) => { next[d.id ?? d.data().id] = d.data(); });
+    PROG = next;
+    if (mode !== 'db') { mode = 'db'; clearTimeout(loadTimer); setNote(); }
+    softRender();
+  }, () => { clearTimeout(loadTimer); useLocal(); });
+})();
+
+const busy = {}, pending = {};
+async function saveProg(id, patch) {
+  PROG[id] = { ...(PROG[id] || {}), ...patch, id, t: Date.now() };
+  if (mode !== 'db') { toLS(); return; }
+  if (busy[id]) { pending[id] = true; return; }
+  busy[id] = true;
+  try { await db.doc('data/users/' + uid + '/' + id).set({ ...PROG[id] }); }
+  catch { toast('Gagal menyimpan, coba lagi', true); }
+  busy[id] = false;
+  if (pending[id]) { pending[id] = false; saveProg(id, {}); }
+}
+
+function toast(msg, err = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => (t.className = ''), 2500);
+}
+
+// ---------- helpers ----------
+const statModul = (s) => {
+  const bab = M[s].bab;
+  const done = bab.filter((b) => PROG[b.id]?.selesai).length;
+  const skor = bab.map((b) => PROG[b.id]).filter((p) => p?.total).map((p) => (p.best ?? p.skor) / p.total);
+  return { done, total: bab.length, pct: Math.round((done / bab.length) * 100), avg: skor.length ? Math.round((skor.reduce((a, x) => a + x, 0) / skor.length) * 100) : null };
+};
+const nextBab = () => {
+  for (const s of SLUGS) for (const b of M[s].bab) if (!PROG[b.id]?.selesai) return BAB[b.id];
+  return null;
+};
+const ICON = { zte: '📶', radio: '📻', fiber: '🔆', tower: '🗼' };
+
+// ---------- views ----------
+function viewDashboard() {
+  const st = SLUGS.map((s) => ({ s, ...statModul(s) }));
+  const done = st.reduce((a, x) => a + x.done, 0), total = st.reduce((a, x) => a + x.total, 0);
+  const pct = Math.round((done / total) * 100);
+  const nx = nextBab();
+  const kuis = Object.values(PROG).filter((p) => p.total);
+  const avg = kuis.length ? Math.round(kuis.reduce((a, p) => a + (p.best ?? p.skor) / p.total, 0) / kuis.length * 100) : null;
+  return `
+  <div class="hero-learn">
+    <div>
+      <h2>${done === 0 ? 'Mulai perjalanan belajarmu.' : done === total ? 'Semua materi selesai. Mantap!' : `Kamu sudah menyelesaikan ${done} dari ${total} bab.`}</h2>
+      <p>${total} bab materi: dasar jaringan Telkomsel × ZTE, radio Hytera, fiber optic dan tower, termasuk studi kasus tambang & smelter, perhitungan lapangan, animasi interaktif dan kalkulator.</p>
+      <div class="prog all"><i style="width:${pct}%"></i></div>
+      <p style="margin-top:8px">${pct}% selesai${avg != null ? ` · rata-rata nilai kuis ${avg}` : ''}</p>
+    </div>
+    <div class="next-card">
+      ${nx ? `<span class="muted" style="color:#9fb0d0">Lanjutkan belajar</span>
+        <b style="font-size:18px">${esc(nx.judul)}</b>
+        <span style="color:#c7d0e3">${esc(M[nx.slug].judul)} · Bab ${nx.no} · ${esc(nx.durasi)}</span>
+        <a class="btn primary" href="#${nx.id}">Buka materi</a>`
+      : `<b style="font-size:18px">Semua bab sudah ditandai selesai.</b><span style="color:#c7d0e3">Ulangi kuis untuk memperdalam pemahaman.</span>`}
+    </div>
+  </div>
+  <div class="stats" style="margin-top:16px">
+    <div class="stat"><span>Bab selesai</span><b>${done} / ${total}</b></div>
+    <div class="stat"><span>Kuis dikerjakan</span><b>${kuis.length}</b></div>
+    <div class="stat"><span>Rata-rata kuis</span><b>${avg ?? '–'}</b></div>
+    <div class="stat"><span>Istilah glosarium</span><b>${SLUGS.reduce((a, s) => a + M[s].glosarium.length, 0)}</b></div>
+  </div>
+  <h2 class="section-title">Modul Pembelajaran</h2>
+  <div class="cards four">${st.map((x) => `
+    <a class="card ${x.s}" href="#${x.s}">
+      <div class="card-ico">${ICON[x.s]}</div>
+      <h3>${esc(M[x.s].judul)}</h3><p>${esc(M[x.s].desk)}</p>
+      <div class="prog"><i style="width:${x.pct}%"></i></div>
+      <div class="card-meta three" style="margin-top:12px">
+        <div><span>Bab</span><b>${x.total}</b></div>
+        <div><span>Selesai</span><b>${x.done}</b></div>
+        <div><span>Nilai kuis</span><b>${x.avg ?? '–'}</b></div>
+      </div>
+    </a>`).join('')}</div>`;
+}
+
+function viewModul(s) {
+  const m = M[s], st = statModul(s);
+  return `<div class="${s}">
+    <div class="modul-head ${s}"><div class="card-ico">${ICON[s]}</div>
+      <div style="flex:1"><h2>${esc(m.judul)}</h2><p class="muted">${esc(m.desk)}</p>
+      <div class="prog" style="margin-top:10px;max-width:420px"><i style="width:${st.pct}%"></i></div>
+      <small class="muted">${st.done} dari ${st.total} bab selesai${st.avg != null ? ` · rata-rata kuis ${st.avg}` : ''}</small></div></div>
+    <h2 class="section-title">Daftar Bab</h2>
+    <div class="bab-list">${m.bab.map((b, i) => {
+      const p = PROG[b.id] || {};
+      return `<a class="bab-item ${p.selesai ? 'done' : ''}" href="#${b.id}">
+        <div class="bab-no">${p.selesai ? '✓' : i + 1}</div>
+        <div><h4>${esc(b.judul)}</h4><span class="muted">${esc(b.durasi)} · ${b.kuis.length} soal kuis${p.catatan ? ' · ada catatan' : ''}</span></div>
+        <div>${p.total ? `<span class="chip ${(p.best ?? p.skor) / p.total >= 0.8 ? 'ok' : ''}">Kuis ${p.best ?? p.skor}/${p.total}</span>` : '<span class="chip">Belum kuis</span>'}</div>
+      </a>`;
+    }).join('')}</div>
+    <h2 class="section-title">Glosarium ${esc(m.judul)}</h2>
+    <div class="glos">${m.glosarium.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join('')}</div>
+  </div>`;
+}
+
+const QZ = {}; // jawaban sementara per bab
+function order(seed, len) { // urutan pilihan acak tapi tetap sama tiap dibuka
+  let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const a = [...Array(len).keys()];
+  for (let i = len - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function viewBab(id) {
+  const b = BAB[id], m = M[b.slug], p = PROG[id] || {};
+  const list = m.bab, i = b.no - 1;
+  const q = QZ[id] || (QZ[id] = { pick: {}, checked: false });
+  const benar = q.checked ? b.kuis.filter((k, j) => q.pick[j] === k.a).length : 0;
+  return `<div class="split ${b.slug}">
+    <article class="article">
+      <span class="chip">${esc(m.judul)} · Bab ${b.no} dari ${list.length} · ${esc(b.durasi)}</span>
+      <h2 style="margin-top:10px">${esc(b.judul)}</h2>
+      <div class="tujuan"><h4>Tujuan pembelajaran</h4><ul>${b.tujuan.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+      ${b.isi}
+      <section class="quiz" id="kuis">
+        <h3>Kuis Bab ${b.no}</h3>
+        <p class="muted">Pilih jawaban lalu klik Periksa. Nilai terbaikmu tersimpan.</p>
+        ${b.kuis.map((k, j) => `<div class="q"><p>${j + 1}. ${esc(k.q)}</p><div class="opts">${order(id + j, k.o.length).map((n) => { const o = k.o[n];
+          let cls = q.pick[j] === n ? 'sel' : '';
+          if (q.checked) cls = n === k.a ? 'benar' : q.pick[j] === n ? 'salah' : '';
+          return `<label class="opt ${cls}"><input type="radio" name="q${j}" value="${n}" ${q.pick[j] === n ? 'checked' : ''} ${q.checked ? 'disabled' : ''} data-q="${j}">${esc(o)}</label>`;
+        }).join('')}</div>${q.checked ? `<div class="expl">${q.pick[j] === k.a ? '✅ Benar.' : '❌ Kurang tepat.'} ${esc(k.e)}</div>` : ''}</div>`).join('')}
+        ${q.checked
+          ? `<div class="score">Nilai: ${benar} / ${b.kuis.length}${benar === b.kuis.length ? ' · Sempurna!' : ''}</div><button class="btn" id="ulang">Ulangi kuis</button>`
+          : `<button class="btn primary" id="periksa">Periksa jawaban</button>`}
+      </section>
+      <div class="pager">
+        ${i > 0 ? `<a class="btn" href="#${list[i - 1].id}">← ${esc(list[i - 1].judul)}</a>` : '<span></span>'}
+        ${i < list.length - 1 ? `<a class="btn" href="#${list[i + 1].id}">${esc(list[i + 1].judul)} →</a>` : `<a class="btn" href="#${b.slug}">Kembali ke daftar bab</a>`}
+      </div>
+    </article>
+    <aside class="side-panel">
+      <div class="panel pad">
+        <h3 style="margin:0 0 8px">Status</h3>
+        <p class="muted" style="margin:0 0 10px">${p.selesai ? 'Bab ini sudah selesai.' : 'Tandai setelah selesai membaca dan mengerjakan kuis.'}</p>
+        <button class="btn ${p.selesai ? '' : 'primary'} block" id="selesai">${p.selesai ? '✓ Sudah selesai (batalkan)' : 'Tandai selesai'}</button>
+        ${p.total ? `<p class="muted" style="margin:10px 0 0">Nilai kuis terakhir ${p.skor}/${p.total} · terbaik ${p.best ?? p.skor}/${p.total}</p>` : ''}
+      </div>
+      <div class="panel pad notes">
+        <h3 style="margin:0 0 8px">Catatan pribadi</h3>
+        <textarea id="catatan" placeholder="Tulis ringkasan atau hal penting dari bab ini…">${esc(p.catatan || '')}</textarea>
+        <div class="saved" id="saved"></div>
+      </div>
+      <a class="btn block" href="#kuis" id="toKuis">Lompat ke kuis ↓</a>
+    </aside>
+  </div>`;
+}
+
+function bindBab(id) {
+  const b = BAB[id], q = QZ[id];
+  document.querySelectorAll('[data-q]').forEach((r) => r.addEventListener('change', () => {
+    q.pick[r.dataset.q] = Number(r.value);
+    r.closest('.opts').querySelectorAll('.opt').forEach((o) => o.classList.toggle('sel', o.contains(r)));
+  }));
+  const per = $('#periksa');
+  if (per) per.onclick = () => {
+    if (Object.keys(q.pick).length < b.kuis.length) { toast('Jawab semua soal dulu ya'); return; }
+    q.checked = true;
+    const skor = b.kuis.filter((k, j) => q.pick[j] === k.a).length;
+    const prev = PROG[id]?.best ?? -1;
+    saveProg(id, { skor, total: b.kuis.length, best: Math.max(prev, skor) });
+    render();
+    document.getElementById('kuis').scrollIntoView({ block: 'start' });
+  };
+  const ul = $('#ulang');
+  if (ul) ul.onclick = () => { QZ[id] = { pick: {}, checked: false }; render(); document.getElementById('kuis').scrollIntoView({ block: 'start' }); };
+  $('#selesai').onclick = () => {
+    const now = !PROG[id]?.selesai;
+    saveProg(id, { selesai: now });
+    toast(now ? 'Bab ditandai selesai' : 'Tanda selesai dibatalkan');
+    render();
+  };
+  $('#toKuis').onclick = (e) => { e.preventDefault(); document.getElementById('kuis').scrollIntoView({ block: 'start' }); };
+  const ta = $('#catatan');
+  let h;
+  ta.oninput = () => {
+    $('#saved').textContent = 'Menyimpan…';
+    clearTimeout(h);
+    h = setTimeout(async () => { await saveProg(id, { catatan: ta.value }); $('#saved').textContent = 'Tersimpan'; }, 800);
+  };
+}
+
+function viewGlosarium(filter = '') {
+  const f = filter.toLowerCase();
+  return SLUGS.map((s) => {
+    const items = M[s].glosarium.filter(([k, v]) => !f || (k + ' ' + v).toLowerCase().includes(f));
+    if (!items.length) return '';
+    return `<h2 class="section-title"><span class="dot ${s}"></span> ${esc(M[s].judul)}</h2>
+      <div class="glos">${items.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join('')}</div>`;
+  }).join('') || '<p class="muted">Istilah tidak ditemukan.</p>';
+}
+
+const TEXT = {};
+function plain(id) {
+  if (!TEXT[id]) { const d = document.createElement('div'); d.innerHTML = BAB[id].isi; TEXT[id] = d.textContent.replace(/\s+/g, ' '); }
+  return TEXT[id];
+}
+function viewCari(q) {
+  const term = q.trim().toLowerCase();
+  if (term.length < 2) return '<p class="muted">Ketik minimal 2 huruf.</p>';
+  const hi = (s) => esc(s).replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark>${m}</mark>`);
+  const bab = Object.keys(BAB).map((id) => {
+    const t = plain(id), low = t.toLowerCase(), at = low.indexOf(term);
+    const inTitle = BAB[id].judul.toLowerCase().includes(term);
+    if (at < 0 && !inTitle) return null;
+    const cuplik = at >= 0 ? '…' + t.slice(Math.max(0, at - 70), at + 110) + '…' : '';
+    return { id, cuplik };
+  }).filter(Boolean);
+  const glos = SLUGS.flatMap((s) => M[s].glosarium.filter(([k, v]) => (k + ' ' + v).toLowerCase().includes(term)));
+  return `<h2 class="section-title">${bab.length} bab mengandung “${esc(q)}”</h2>
+    ${bab.map((r) => `<a class="result" href="#${r.id}"><b>${hi(BAB[r.id].judul)}</b><br><small>${esc(M[BAB[r.id].slug].judul)} · Bab ${BAB[r.id].no}</small><div class="muted">${hi(r.cuplik)}</div></a>`).join('')}
+    ${glos.length ? `<h2 class="section-title">Istilah</h2><div class="glos">${glos.map(([k, v]) => `<div><b>${hi(k)}</b>${hi(v)}</div>`).join('')}</div>` : ''}`;
+}
+
+// ---------- router ----------
+let lastRoute = null;
+function route() { const h = location.hash.slice(1); return M[h] || BAB[h] || h === 'glosarium' || h === 'kalkulator' ? h : 'dashboard'; }
+function render() {
+  if ($('#appView').hidden) return;
+  const r = route(), q = $('#search').value;
+  const changed = r !== lastRoute; lastRoute = r;
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === (BAB[r] ? BAB[r].slug : r)));
+  let html, title;
+  if (q.trim() && !BAB[r]) { title = 'Hasil pencarian'; html = viewCari(q); }
+  else if (M[r]) { title = M[r].judul; html = viewModul(r); }
+  else if (BAB[r]) { title = M[BAB[r].slug].judul; html = viewBab(r); }
+  else if (r === 'glosarium') { title = 'Glosarium'; html = viewGlosarium(); }
+  else if (r === 'kalkulator') { title = 'Kalkulator Teknik'; html = F.viewKalkulator(); }
+  else { title = 'Dashboard'; html = viewDashboard(); }
+  $('#pageTitle').textContent = title;
+  const y = window.scrollY;
+  F.stopAll();
+  $('#view').innerHTML = html;
+  if (BAB[r]) bindBab(r);
+  if (r === 'kalkulator') F.bindKalkulator($('#view'));
+  F.mount($('#view'));
+  window.scrollTo(0, changed ? 0 : y);
+}
+function softRender() {
+  const a = document.activeElement;
+  if (a && (a.id === 'catatan' || a.id === 'search' || a.closest('.anim-box, .calc'))) return;
+  render();
+}
+
+function showApp(on) {
+  $('#loginView').hidden = on; $('#appView').hidden = !on;
+  try { on ? sessionStorage.setItem('tw-login', '1') : sessionStorage.removeItem('tw-login'); } catch {}
+  if (on) { setNote(); render(); }
+}
+$('#loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target));
+  if (v.email.trim().toLowerCase() === 'admin@workspace.local' && v.password === 'admin123') { $('#err').textContent = ''; showApp(true); }
+  else $('#err').textContent = 'Email atau password salah';
+});
+$('#logoutBtn').onclick = () => showApp(false);
+$('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
+document.querySelectorAll('nav a').forEach((a) => a.addEventListener('click', () => { $('#sidebar').classList.remove('open'); $('#search').value = ''; }));
+$('#search').addEventListener('input', () => { if (BAB[route()]) location.hash = 'dashboard'; render(); });
+window.addEventListener('hashchange', () => { if (BAB[route()]) $('#search').value = ''; render(); });
+
+let wasIn = false;
+try { wasIn = sessionStorage.getItem('tw-login') === '1'; } catch {}
+showApp(wasIn);
+}
+</script>
+</body>
+</html>
