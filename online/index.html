@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TelcoWorkspace</title>
-<meta name="claude:search" content="Workspace web untuk bisnis telekomunikasi dengan halaman login, dashboard ringkasan, dan tiga menu layanan: Radio Komunikasi Hytera, Fiber Optic, dan Tower Telekomunikasi. Pengguna mengelola produk/inventaris dan proyek per menu: tambah, ubah, hapus, dan cari. Tampilan sidebar gelap dengan kartu berwarna oranye, toska, dan ungu. Mirip aplikasi inventaris atau ERP sederhana.">
+<meta name="claude:search" content="Platform belajar telekomunikasi dengan login, dashboard progres, dan tiga modul: Radio Komunikasi Hytera, Fiber Optic, dan Tower Telekomunikasi. Tiap modul berisi bab materi lengkap dengan rumus, tabel, diagram, contoh soal, kuis pilihan ganda, catatan pribadi, dan glosarium istilah. Tampilan sidebar gelap dengan warna oranye, toska, dan ungu. Mirip LMS atau e-learning kursus teknik.">
 <style>
+
 :root{color-scheme:light}
 :root {
   --bg: #f4f6fb; --panel: #fff; --text: #172033; --muted: #6b7487; --line: #e4e8f0;
@@ -143,6 +144,75 @@ body{overflow-x:clip}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:12px}.stack td:empty{display:none}.stack td.act{padding-inline-start:0}.stack td.act::before{display:none}}
 #loginView[hidden],#appView[hidden]{display:none}
 .confirm-text{margin:0 0 8px}
+
+.main{max-width:1240px}
+.prog{height:8px;background:#e8ecf4;border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:99px}
+.radio .prog i,.prog.radio i{background:var(--radio)}.fiber .prog i,.prog.fiber i{background:var(--fiber)}.tower .prog i,.prog.tower i{background:var(--tower)}
+.prog.all i{background:var(--primary)}
+.hero-learn{background:var(--side);color:#fff;border-radius:16px;padding:28px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:center}
+.hero-learn h2{font-size:30px;line-height:1.15;margin:0 0 8px}.hero-learn p{color:#c7d0e3;margin:0 0 16px}
+.hero-learn .prog{background:rgba(255,255,255,.15);height:10px}
+.hero-learn .big{font-size:44px;font-weight:800;line-height:1}
+.next-card{background:rgba(255,255,255,.07);border-radius:12px;padding:16px;display:grid;gap:6px}
+.next-card .btn{justify-self:start;margin-top:6px}
+.card-meta.three{grid-template-columns:1fr 1fr 1fr}
+.bab-list{display:grid;gap:10px}
+.bab-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);border:2px solid transparent}
+.bab-item:hover{border-color:#d5dcf0}
+.bab-no{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:#f2f4f9}
+.bab-item.done .bab-no{color:#fff}.radio .bab-item.done .bab-no{background:var(--radio)}.fiber .bab-item.done .bab-no{background:var(--fiber)}.tower .bab-item.done .bab-no{background:var(--tower)}
+.bab-item h4{margin:0;font-size:15.5px}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eef1f7;color:#4b5568;white-space:nowrap}
+.chip.ok{background:#e3f7ee;color:#0f7a4a}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.side-panel{position:sticky;top:20px;display:grid;gap:14px}
+.article{background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);padding:28px 32px;font-size:16px;line-height:1.7}
+.article h2{font-size:26px;line-height:1.2;margin:0 0 6px}
+.article h3{font-size:19px;margin:30px 0 10px;padding-top:6px}
+.article p,.article li{max-width:72ch}
+.article table{margin:12px 0 18px;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+.article th{background:#f6f8fc;text-transform:none;letter-spacing:0;font-size:13px;color:#3b4456}
+.article td,.article th{padding:9px 12px}
+.article blockquote{margin:12px 0;padding:12px 16px;background:#f6f8fc;border-left:4px solid var(--primary);border-radius:8px}
+.article code{font-size:13px}
+.box{border-radius:10px;padding:12px 16px;margin:14px 0;font-size:15px}
+.box.tip{background:#e9f7f1;border:1px solid #b5e5cf}
+.box.warn{background:#fff4e5;border:1px solid #ffd08a}
+.box.rumus{background:#eef2ff;border:1px solid #c9d4ff;font-family:ui-monospace,Menlo,monospace;font-size:14.5px;overflow-x:auto}
+.diagram{display:block;width:100%;max-width:640px;height:auto;margin:14px 0;color:#3b4456}
+.tujuan{background:#f6f8fc;border-radius:10px;padding:14px 18px;margin:16px 0}
+.tujuan h4{margin:0 0 6px}.tujuan ul{margin:0;padding-left:20px}
+table.warna td i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+table.fonetik td{font-size:13px;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.steps div{background:#f4f1ff;border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px}
+.steps b{width:28px;height:28px;border-radius:50%;background:var(--tower);color:#fff;display:grid;place-items:center;flex:none}
+.quiz{margin-top:30px;border-top:2px solid var(--line);padding-top:10px}
+.q{margin:18px 0}.q p{font-weight:600;margin:0 0 8px}
+.opts{display:grid;gap:6px}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;min-height:44px;font-weight:400;font-size:15px}
+.opt:hover{background:#f8f9fd}.opt input{margin:0}
+.opt.sel{border-color:var(--primary);background:#f1f5ff}
+.opt.benar{border-color:#19a463;background:#e9f7f1}.opt.salah{border-color:var(--danger);background:#fdecee}
+.expl{font-size:14px;margin-top:6px;padding:8px 12px;border-radius:8px;background:#f6f8fc}
+.score{font-size:18px;font-weight:700;margin:10px 0}
+.notes textarea{width:100%;min-height:150px;resize:vertical;font-size:16px}
+.saved{font-size:12px;color:var(--muted);min-height:16px}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.glos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.glos div{background:var(--panel);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);font-size:14px}
+.glos b{display:block;margin-bottom:2px}
+.topsearch{margin-left:auto;width:min(320px,45vw)}
+.result{display:block;background:var(--panel);border-radius:10px;padding:12px 16px;box-shadow:var(--shadow);margin-bottom:8px}
+.result small{color:var(--muted)}
+mark{background:#fff1a8;padding:0 2px;border-radius:3px}
+.demo-note{background:#eef2ff;border:1px solid #c9d4ff;color:#26357a;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+#loginView[hidden],#appView[hidden]{display:none}
+:focus-visible{outline:3px solid rgba(31,94,255,.45);outline-offset:2px}
+@media (max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.side-panel{position:static}.hero-learn{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.article{padding:20px 16px}.topbar{flex-wrap:wrap}.topsearch{width:100%;order:3}.hero-learn h2{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -150,22 +220,18 @@ body{overflow-x:clip}
   <div class="login-wrap">
     <div class="login-hero">
       <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
-      <h1>Satu workspace untuk bisnis telekomunikasi Anda.</h1>
+      <h1>Belajar telekomunikasi dari dasar sampai lapangan.</h1>
       <ul class="hero-list">
-        <li><span class="dot radio"></span>Radio Komunikasi Hytera</li>
-        <li><span class="dot fiber"></span>Fiber Optic</li>
-        <li><span class="dot tower"></span>Tower Telekomunikasi</li>
+        <li><span class="dot radio"></span>Radio Komunikasi Hytera · 8 bab</li>
+        <li><span class="dot fiber"></span>Fiber Optic · 8 bab</li>
+        <li><span class="dot tower"></span>Tower Telekomunikasi · 8 bab</li>
       </ul>
     </div>
     <form class="login-card" id="loginForm">
       <h2>Masuk</h2>
-      <p class="muted">Versi demo. Akun sudah terisi, tinggal klik Masuk.</p>
-      <label>Email
-        <input type="email" name="email" required value="admin@workspace.local">
-      </label>
-      <label>Password
-        <input type="password" name="password" required value="admin123">
-      </label>
+      <p class="muted">Akun demo sudah terisi, tinggal klik Masuk.</p>
+      <label>Email<input type="email" name="email" required value="admin@workspace.local"></label>
+      <label>Password<input type="password" name="password" required value="admin123"></label>
       <div class="error" id="err"></div>
       <button type="submit" class="btn primary block">Masuk</button>
       <p class="hint">Akun demo: <code>admin@workspace.local</code> / <code>admin123</code></p>
@@ -178,10 +244,12 @@ body{overflow-x:clip}
     <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
     <nav>
       <a href="#dashboard" data-route="dashboard"><span class="ico">▦</span> Dashboard</a>
-      <div class="nav-label">Menu Layanan</div>
+      <div class="nav-label">Modul Pembelajaran</div>
       <a href="#radio" data-route="radio"><span class="dot radio"></span> Radio Komunikasi Hytera</a>
       <a href="#fiber" data-route="fiber"><span class="dot fiber"></span> Fiber Optic</a>
       <a href="#tower" data-route="tower"><span class="dot tower"></span> Tower Telekomunikasi</a>
+      <div class="nav-label">Referensi</div>
+      <a href="#glosarium" data-route="glosarium"><span class="ico">Aa</span> Glosarium</a>
     </nav>
     <div class="sidebar-foot">
       <div><b>Administrator</b><div class="muted">admin@workspace.local</div></div>
@@ -192,261 +260,308 @@ body{overflow-x:clip}
     <header class="topbar">
       <button class="btn ghost menu-btn" id="menuBtn" aria-label="Menu">☰</button>
       <h1 id="pageTitle">Dashboard</h1>
+      <input class="topsearch" id="search" type="search" placeholder="Cari materi atau istilah…" aria-label="Cari materi">
     </header>
-    <div class="demo-note" id="demoNote">Memuat data…</div>
+    <div class="demo-note" id="note">Memuat progres belajar…</div>
     <section id="view"></section>
   </main>
 </div>
-
-<dialog id="modal">
-  <form id="modalForm">
-    <h3 id="modalTitle"></h3>
-    <div id="modalBody" class="form-grid"></div>
-    <div class="error" id="modalErr"></div>
-    <div class="modal-actions">
-      <button type="button" class="btn ghost" id="modalCancel">Batal</button>
-      <button type="submit" class="btn primary" id="modalOk">Simpan</button>
-    </div>
-  </form>
-</dialog>
 <div id="toast"></div>
 
+<script src="materi/radio.js"></script>
+<script src="materi/fiber.js"></script>
+<script src="materi/tower.js"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const rupiah = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
-const angka = (n) => Number(n || 0).toLocaleString('id-ID');
-const num = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+const M = window.MATERI;
+const SLUGS = ['radio', 'fiber', 'tower'];
+const BAB = {};
+SLUGS.forEach((s) => M[s].bab.forEach((b, i) => { BAB[b.id] = { ...b, slug: s, no: i + 1 }; }));
 
-const MODUL = {
-  radio: { judul: 'Radio Komunikasi Hytera', ikon: '📻', desk: 'Handy talky, radio rig, repeater DMR/PoC dan aksesoris Hytera' },
-  fiber: { judul: 'Fiber Optic', ikon: '🔆', desk: 'Kabel FO, ODP/ODC, splicer, OTDR dan instalasi jaringan serat optik' },
-  tower: { judul: 'Tower Telekomunikasi', ikon: '🗼', desk: 'Tower SST, monopole, guyed mast, grounding dan maintenance site' },
-};
-const STATUS = ['Perencanaan', 'Berjalan', 'Selesai', 'Ditunda'];
+// ---------- progress store ----------
+let PROG = {};
+let db = null, uid = null, mode = 'loading';
+const LS = 'tw-progres-v1';
+const fromLS = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
+const toLS = () => { try { localStorage.setItem(LS, JSON.stringify(PROG)); } catch {} };
 
-// ---------- data: shared db, fallback to in-memory sample ----------
-const SAMPLE = {
-  produk: [
-    ['radio','HYT-HP780','Handy Talky HP780','Hytera','Portable DMR','UHF 400-527 MHz, 5W, IP68, GPS, Bluetooth',9500000,25,'unit'],
-    ['radio','HYT-MD788','Radio Rig MD788','Hytera','Mobile DMR','UHF 25-45W, layar LCD, GPS',11500000,12,'unit'],
-    ['radio','HYT-HR1068','Repeater HR1068','Hytera','Repeater DMR','UHF/VHF 50W, dual slot',48000000,4,'unit'],
-    ['fiber','FO-ADSS-24','Kabel FO ADSS 24 Core','Fiberhome','Single Mode G.652D','Span 100m, aerial',9500,12000,'meter'],
-    ['fiber','FO-ODP-16','ODP Pole 16 Port','Generic','ODP','Splitter 1:16 SC/UPC, IP65',650000,80,'unit'],
-    ['tower','TW-SST-42','Tower SST 4 Kaki 42 m','Lokal','Self Supporting Tower','Galvanis hot-dip',650000000,1,'set'],
-    ['tower','TW-GND-KIT','Grounding Kit','Lokal','Grounding','Arde < 1 Ohm, busbar tembaga',7500000,10,'set'],
-  ].map((r, i) => ({ id: 'p' + i, kategori: r[0], kode: r[1], nama: r[2], merk: r[3], tipe: r[4], spesifikasi: r[5], harga: r[6], stok: r[7], satuan: r[8] })),
-  proyek: [
-    ['radio','Sistem Radio DMR Tambang','PT Contoh Mining','Kalimantan Timur','2026-09-01','2026-12-30',1250000000,65,'Berjalan','3 repeater + 120 HT'],
-    ['fiber','Backbone FO 18 km','ISP Contoh','Bogor','2026-10-10','2027-01-20',780000000,40,'Berjalan','ADSS 48 core'],
-    ['tower','Pembangunan SST 42 m','Operator Contoh','Sukabumi','2026-08-01','2026-12-31',900000000,85,'Berjalan','Tahap erection'],
-  ].map((r, i) => ({ id: 'j' + i, kategori: r[0], nama: r[1], klien: r[2], lokasi: r[3], tanggal_mulai: r[4], tanggal_selesai: r[5], nilai: r[6], progres: r[7], status: r[8], catatan: r[9] })),
-};
-const DATA = { produk: [], proyek: [] };
-let db = null;
-let loaded = false;
-
-function useSample(msg) {
-  if (loaded) return;
-  loaded = true;
-  DATA.produk = SAMPLE.produk.map((x) => ({ ...x }));
-  DATA.proyek = SAMPLE.proyek.map((x) => ({ ...x }));
-  $('#demoNote').textContent = msg;
-  render();
+function setNote() {
+  $('#note').textContent = mode === 'db'
+    ? 'Progres, nilai kuis dan catatanmu tersimpan otomatis di akunmu dan ikut terupdate di semua perangkat.'
+    : mode === 'local'
+      ? 'Progres disimpan di browser ini saja (penyimpanan online tidak tersedia).'
+      : 'Memuat progres belajar…';
 }
 
-const loadTimer = setTimeout(() => useSample('Mode contoh: penyimpanan tidak tersedia, perubahan hanya bertahan sampai halaman ditutup.'), 10000);
+function useLocal() {
+  if (mode !== 'loading') return;
+  mode = 'local'; PROG = fromLS(); setNote(); render();
+}
+const loadTimer = setTimeout(useLocal, 10000);
 
 (async () => {
-  try { db = window.claude ? await window.claude.use('db') : null; } catch { db = null; }
-  if (!db) { clearTimeout(loadTimer); useSample('Mode contoh: penyimpanan tidak tersedia, perubahan hanya bertahan sampai halaman ditutup.'); return; }
-  let got = 0;
-  for (const kind of ['produk', 'proyek']) {
-    db.collection(kind).onSnapshot((snap) => {
-      DATA[kind] = snap.docs.map((d) => ({ ...d.data(), id: d.id ?? d.data().id }));
-      if (!loaded && ++got >= 2) { loaded = true; clearTimeout(loadTimer); }
-      $('#demoNote').textContent = 'Versi demo online: data tersimpan dan sama untuk semua orang yang membuka link ini. Versi lengkap (server + database SQLite) ada di GitHub.';
-      render();
-    }, () => { clearTimeout(loadTimer); useSample('Gagal memuat data tersimpan. Ditampilkan data contoh.'); });
-  }
+  try {
+    db = window.claude ? await window.claude.use('db') : null;
+    const user = window.claude ? await window.claude.use('user') : null;
+    uid = user ? await user.id() : null;
+  } catch { db = null; }
+  if (!db || !uid) { clearTimeout(loadTimer); useLocal(); return; }
+  db.collection('data/users/' + uid).onSnapshot((snap) => {
+    const next = {};
+    snap.docs.forEach((d) => { next[d.id ?? d.data().id] = d.data(); });
+    PROG = next;
+    if (mode !== 'db') { mode = 'db'; clearTimeout(loadTimer); setNote(); }
+    softRender();
+  }, () => { clearTimeout(loadTimer); useLocal(); });
 })();
 
-async function save(kind, row) {
-  const id = row.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
-  const doc = { ...row, id };
-  if (db) await db.doc(kind + '/' + id).set(doc);
-  else {
-    const i = DATA[kind].findIndex((x) => x.id === id);
-    if (i >= 0) DATA[kind][i] = doc; else DATA[kind].push(doc);
-    render();
-  }
-}
-async function remove(kind, id) {
-  if (db) await db.doc(kind + '/' + id).delete();
-  else { DATA[kind] = DATA[kind].filter((x) => x.id !== id); render(); }
+const busy = {}, pending = {};
+async function saveProg(id, patch) {
+  PROG[id] = { ...(PROG[id] || {}), ...patch, id, t: Date.now() };
+  if (mode !== 'db') { toLS(); return; }
+  if (busy[id]) { pending[id] = true; return; }
+  busy[id] = true;
+  try { await db.doc('data/users/' + uid + '/' + id).set({ ...PROG[id] }); }
+  catch { toast('Gagal menyimpan, coba lagi', true); }
+  busy[id] = false;
+  if (pending[id]) { pending[id] = false; saveProg(id, {}); }
 }
 
 function toast(msg, err = false) {
   const t = $('#toast');
-  t.textContent = msg;
-  t.className = 'show' + (err ? ' err' : '');
-  clearTimeout(t._h);
-  t._h = setTimeout(() => (t.className = ''), 2500);
+  t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => (t.className = ''), 2500);
 }
 
-// ---------- modal ----------
-function openModal(title, html, okText, onOk) {
-  $('#modalTitle').textContent = title;
-  $('#modalErr').textContent = '';
-  $('#modalBody').innerHTML = html;
-  $('#modalOk').textContent = okText;
-  $('#modalOk').className = 'btn primary';
-  const dlg = $('#modal');
-  $('#modalForm').onsubmit = async (e) => {
-    e.preventDefault();
-    try { await onOk(Object.fromEntries(new FormData(e.target))); dlg.close(); }
-    catch (err) { $('#modalErr').textContent = err.message; }
-  };
-  $('#modalCancel').onclick = () => dlg.close();
-  dlg.showModal();
-}
-function openForm(title, fields, values, onOk) {
-  const html = fields.map((f) => {
-    const v = values?.[f.name] ?? f.def ?? '';
-    const cls = f.wide ? ' class="wide"' : '';
-    if (f.type === 'select') return `<label${cls}>${f.label}<select name="${f.name}">${f.options.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-    if (f.type === 'textarea') return `<label${cls}>${f.label}<textarea name="${f.name}" rows="3">${esc(v)}</textarea></label>`;
-    return `<label${cls}>${f.label}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.req ? 'required' : ''} ${f.max ? `max="${f.max}"` : ''} ${f.type === 'number' ? 'min="0"' : ''}></label>`;
-  }).join('');
-  openModal(title, html, 'Simpan', onOk);
-}
-function confirmDel(text, onOk) {
-  openModal('Hapus data', `<p class="confirm-text wide">${esc(text)}</p>`, 'Hapus', onOk);
-  $('#modalOk').className = 'btn primary';
-  $('#modalOk').style.background = 'var(--danger)';
-  $('#modalOk').style.borderColor = 'var(--danger)';
-}
-
-const F = {
-  produk: [
-    { name: 'kode', label: 'Kode', req: 1 }, { name: 'nama', label: 'Nama Produk', req: 1 },
-    { name: 'merk', label: 'Merk' }, { name: 'tipe', label: 'Tipe' },
-    { name: 'harga', label: 'Harga (Rp)', type: 'number', def: 0 }, { name: 'stok', label: 'Stok', type: 'number', def: 0 },
-    { name: 'satuan', label: 'Satuan', def: 'unit' }, { name: 'spesifikasi', label: 'Spesifikasi', type: 'textarea', wide: 1 },
-  ],
-  proyek: [
-    { name: 'nama', label: 'Nama Proyek', req: 1, wide: 1 }, { name: 'klien', label: 'Klien' }, { name: 'lokasi', label: 'Lokasi' },
-    { name: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date' }, { name: 'tanggal_selesai', label: 'Tanggal Selesai', type: 'date' },
-    { name: 'nilai', label: 'Nilai Kontrak (Rp)', type: 'number', def: 0 }, { name: 'progres', label: 'Progres (%)', type: 'number', max: 100, def: 0 },
-    { name: 'status', label: 'Status', type: 'select', options: STATUS }, { name: 'catatan', label: 'Catatan', type: 'textarea', wide: 1 },
-  ],
+// ---------- helpers ----------
+const statModul = (s) => {
+  const bab = M[s].bab;
+  const done = bab.filter((b) => PROG[b.id]?.selesai).length;
+  const skor = bab.map((b) => PROG[b.id]).filter((p) => p?.total).map((p) => (p.best ?? p.skor) / p.total);
+  return { done, total: bab.length, pct: Math.round((done / bab.length) * 100), avg: skor.length ? Math.round((skor.reduce((a, x) => a + x, 0) / skor.length) * 100) : null };
 };
-function clean(kind, v, kategori) {
-  if (kind === 'produk') {
-    if (!v.kode?.trim() || !v.nama?.trim()) throw new Error('Kode dan nama wajib diisi');
-    return { kategori, kode: v.kode.trim(), nama: v.nama.trim(), merk: v.merk || '', tipe: v.tipe || '', spesifikasi: v.spesifikasi || '', harga: num(v.harga), stok: num(v.stok), satuan: v.satuan || 'unit' };
-  }
-  if (!v.nama?.trim()) throw new Error('Nama proyek wajib diisi');
-  return { kategori, nama: v.nama.trim(), klien: v.klien || '', lokasi: v.lokasi || '', tanggal_mulai: v.tanggal_mulai || '', tanggal_selesai: v.tanggal_selesai || '',
-    nilai: num(v.nilai), progres: Math.min(100, num(v.progres)), status: STATUS.includes(v.status) ? v.status : 'Perencanaan', catatan: v.catatan || '' };
-}
+const nextBab = () => {
+  for (const s of SLUGS) for (const b of M[s].bab) if (!PROG[b.id]?.selesai) return BAB[b.id];
+  return null;
+};
+const ICON = { radio: '📻', fiber: '🔆', tower: '🗼' };
 
 // ---------- views ----------
 function viewDashboard() {
-  const per = Object.keys(MODUL).map((k) => {
-    const pr = DATA.produk.filter((x) => x.kategori === k), pj = DATA.proyek.filter((x) => x.kategori === k);
-    return { k, produk: pr.length, proyek: pj.length, nilaiStok: pr.reduce((a, x) => a + x.harga * x.stok, 0) };
-  });
-  const jalan = DATA.proyek.filter((x) => x.status === 'Berjalan').length;
-  const nilai = DATA.proyek.reduce((a, x) => a + (x.nilai || 0), 0);
+  const st = SLUGS.map((s) => ({ s, ...statModul(s) }));
+  const done = st.reduce((a, x) => a + x.done, 0), total = st.reduce((a, x) => a + x.total, 0);
+  const pct = Math.round((done / total) * 100);
+  const nx = nextBab();
+  const kuis = Object.values(PROG).filter((p) => p.total);
+  const avg = kuis.length ? Math.round(kuis.reduce((a, p) => a + (p.best ?? p.skor) / p.total, 0) / kuis.length * 100) : null;
   return `
-    <div class="stats">
-      <div class="stat"><span>Total Produk</span><b>${angka(DATA.produk.length)}</b></div>
-      <div class="stat"><span>Total Proyek</span><b>${angka(DATA.proyek.length)}</b></div>
-      <div class="stat"><span>Proyek Berjalan</span><b>${angka(jalan)}</b></div>
-      <div class="stat"><span>Nilai Kontrak</span><b>${rupiah(nilai)}</b></div>
+  <div class="hero-learn">
+    <div>
+      <h2>${done === 0 ? 'Mulai perjalanan belajarmu.' : done === total ? 'Semua materi selesai. Mantap!' : `Kamu sudah menyelesaikan ${done} dari ${total} bab.`}</h2>
+      <p>24 bab materi lengkap tentang radio Hytera, fiber optic dan tower telekomunikasi, lengkap dengan rumus, contoh soal, kuis dan glosarium.</p>
+      <div class="prog all"><i style="width:${pct}%"></i></div>
+      <p style="margin-top:8px">${pct}% selesai${avg != null ? ` · rata-rata nilai kuis ${avg}` : ''}</p>
     </div>
-    <h2 class="section-title">Menu Layanan</h2>
-    <div class="cards">${per.map((p) => `
-      <a class="card ${p.k}" href="#${p.k}">
-        <div class="card-ico">${MODUL[p.k].ikon}</div>
-        <h3>${MODUL[p.k].judul}</h3><p>${MODUL[p.k].desk}</p>
-        <div class="card-meta">
-          <div><span>Produk</span><b>${p.produk}</b></div>
-          <div><span>Proyek</span><b>${p.proyek}</b></div>
-          <div><span>Nilai stok</span><b>${rupiah(p.nilaiStok)}</b></div>
-        </div>
-      </a>`).join('')}</div>`;
-}
-
-const st = { tab: 'produk', q: '' };
-function viewModul(slug) {
-  const m = MODUL[slug], tab = st.tab, q = st.q.toLowerCase();
-  const keys = tab === 'produk' ? ['nama', 'kode', 'tipe', 'merk'] : ['nama', 'klien', 'lokasi'];
-  const rows = DATA[tab].filter((r) => r.kategori === slug && keys.some((k) => String(r[k] || '').toLowerCase().includes(q)))
-    .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
-  const btns = (r) => `<td class="act"><button class="btn sm" data-edit="${esc(r.id)}">Ubah</button><button class="btn sm danger" data-del="${esc(r.id)}">Hapus</button></td>`;
-  const tabel = tab === 'produk'
-    ? `<table class="stack"><thead><tr><th>Kode</th><th>Nama</th><th>Merk / Tipe</th><th>Spesifikasi</th><th class="r">Harga</th><th class="r">Stok</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr>
-        <td><code>${esc(r.kode)}</code></td><td><b>${esc(r.nama)}</b></td><td>${esc(r.merk)}<div class="muted">${esc(r.tipe)}</div></td>
-        <td class="spec">${esc(r.spesifikasi)}</td><td class="r">${rupiah(r.harga)}</td>
-        <td class="r"><span class="badge ${r.stok <= 2 ? 'warn' : ''}">${angka(r.stok)} ${esc(r.satuan)}</span></td>${btns(r)}</tr>`).join('')}</tbody></table>`
-    : `<table class="stack"><thead><tr><th>Proyek</th><th>Klien / Lokasi</th><th>Periode</th><th class="r">Nilai</th><th>Progres</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr>
-        <td><b>${esc(r.nama)}</b><div class="muted">${esc(r.catatan)}</div></td><td>${esc(r.klien)}<div class="muted">${esc(r.lokasi)}</div></td>
-        <td>${esc(r.tanggal_mulai || '-')}<div class="muted">s/d ${esc(r.tanggal_selesai || '-')}</div></td><td class="r">${rupiah(r.nilai)}</td>
-        <td><div class="progress"><i style="width:${num(r.progres)}%"></i></div><small>${num(r.progres)}%</small></td>
-        <td><span class="status s-${esc(r.status)}">${esc(r.status)}</span></td>${btns(r)}</tr>`).join('')}</tbody></table>`;
-  return `
-    <div class="modul-head ${slug}"><div class="card-ico">${m.ikon}</div>
-      <div><h2>${m.judul}</h2><p class="muted">Kelola produk/inventaris dan proyek untuk layanan ${m.judul}.</p></div></div>
-    <div class="toolbar">
-      <div class="tabs">
-        <button class="tab ${tab === 'produk' ? 'on' : ''}" data-tab="produk">Produk & Inventaris</button>
-        <button class="tab ${tab === 'proyek' ? 'on' : ''}" data-tab="proyek">Proyek</button>
+    <div class="next-card">
+      ${nx ? `<span class="muted" style="color:#9fb0d0">Lanjutkan belajar</span>
+        <b style="font-size:18px">${esc(nx.judul)}</b>
+        <span style="color:#c7d0e3">${esc(M[nx.slug].judul)} · Bab ${nx.no} · ${esc(nx.durasi)}</span>
+        <a class="btn primary" href="#${nx.id}">Buka materi</a>`
+      : `<b style="font-size:18px">Semua bab sudah ditandai selesai.</b><span style="color:#c7d0e3">Ulangi kuis untuk memperdalam pemahaman.</span>`}
+    </div>
+  </div>
+  <div class="stats" style="margin-top:16px">
+    <div class="stat"><span>Bab selesai</span><b>${done} / ${total}</b></div>
+    <div class="stat"><span>Kuis dikerjakan</span><b>${kuis.length}</b></div>
+    <div class="stat"><span>Rata-rata kuis</span><b>${avg ?? '–'}</b></div>
+    <div class="stat"><span>Istilah glosarium</span><b>${SLUGS.reduce((a, s) => a + M[s].glosarium.length, 0)}</b></div>
+  </div>
+  <h2 class="section-title">Modul Pembelajaran</h2>
+  <div class="cards">${st.map((x) => `
+    <a class="card ${x.s}" href="#${x.s}">
+      <div class="card-ico">${ICON[x.s]}</div>
+      <h3>${esc(M[x.s].judul)}</h3><p>${esc(M[x.s].desk)}</p>
+      <div class="prog"><i style="width:${x.pct}%"></i></div>
+      <div class="card-meta three" style="margin-top:12px">
+        <div><span>Bab</span><b>${x.total}</b></div>
+        <div><span>Selesai</span><b>${x.done}</b></div>
+        <div><span>Nilai kuis</span><b>${x.avg ?? '–'}</b></div>
       </div>
-      <input class="search" id="q" placeholder="Cari…" value="${esc(st.q)}">
-      <button class="btn primary" id="addBtn">+ Tambah ${tab === 'produk' ? 'Produk' : 'Proyek'}</button>
-    </div>
-    <div class="panel table-wrap">${!loaded ? '<p class="muted pad">Memuat…</p>' : rows.length ? tabel : '<p class="muted pad">Belum ada data. Klik Tambah untuk mengisi.</p>'}</div>`;
+    </a>`).join('')}</div>`;
 }
 
-function bindModul(slug) {
-  const tab = st.tab, label = tab === 'produk' ? 'Produk' : 'Proyek';
-  document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { st.tab = b.dataset.tab; st.q = ''; render(); }));
-  const q = $('#q');
-  q.oninput = () => { st.q = q.value; render(true); };
-  $('#addBtn').onclick = () => openForm(`Tambah ${label}`, F[tab], null, async (v) => { await save(tab, clean(tab, v, slug)); toast(`${label} ditambahkan`); });
-  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
-    const row = DATA[tab].find((r) => r.id === b.dataset.edit);
-    openForm(`Ubah ${label}`, F[tab], row, async (v) => { await save(tab, { ...clean(tab, v, slug), id: row.id }); toast(`${label} diperbarui`); });
-  }));
-  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-    const row = DATA[tab].find((r) => r.id === b.dataset.del);
-    confirmDel(`Hapus ${label.toLowerCase()} "${row.nama}"?`, async () => { await remove(tab, row.id); toast(`${label} dihapus`); });
-  }));
+function viewModul(s) {
+  const m = M[s], st = statModul(s);
+  return `<div class="${s}">
+    <div class="modul-head ${s}"><div class="card-ico">${ICON[s]}</div>
+      <div style="flex:1"><h2>${esc(m.judul)}</h2><p class="muted">${esc(m.desk)}</p>
+      <div class="prog" style="margin-top:10px;max-width:420px"><i style="width:${st.pct}%"></i></div>
+      <small class="muted">${st.done} dari ${st.total} bab selesai${st.avg != null ? ` · rata-rata kuis ${st.avg}` : ''}</small></div></div>
+    <h2 class="section-title">Daftar Bab</h2>
+    <div class="bab-list">${m.bab.map((b, i) => {
+      const p = PROG[b.id] || {};
+      return `<a class="bab-item ${p.selesai ? 'done' : ''}" href="#${b.id}">
+        <div class="bab-no">${p.selesai ? '✓' : i + 1}</div>
+        <div><h4>${esc(b.judul)}</h4><span class="muted">${esc(b.durasi)} · ${b.kuis.length} soal kuis${p.catatan ? ' · ada catatan' : ''}</span></div>
+        <div>${p.total ? `<span class="chip ${(p.best ?? p.skor) / p.total >= 0.8 ? 'ok' : ''}">Kuis ${p.best ?? p.skor}/${p.total}</span>` : '<span class="chip">Belum kuis</span>'}</div>
+      </a>`;
+    }).join('')}</div>
+    <h2 class="section-title">Glosarium ${esc(m.judul)}</h2>
+    <div class="glos">${m.glosarium.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join('')}</div>
+  </div>`;
 }
 
+const QZ = {}; // jawaban sementara per bab
+function order(seed, len) { // urutan pilihan acak tapi tetap sama tiap dibuka
+  let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const a = [...Array(len).keys()];
+  for (let i = len - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function viewBab(id) {
+  const b = BAB[id], m = M[b.slug], p = PROG[id] || {};
+  const list = m.bab, i = b.no - 1;
+  const q = QZ[id] || (QZ[id] = { pick: {}, checked: false });
+  const benar = q.checked ? b.kuis.filter((k, j) => q.pick[j] === k.a).length : 0;
+  return `<div class="split ${b.slug}">
+    <article class="article">
+      <span class="chip">${esc(m.judul)} · Bab ${b.no} dari ${list.length} · ${esc(b.durasi)}</span>
+      <h2 style="margin-top:10px">${esc(b.judul)}</h2>
+      <div class="tujuan"><h4>Tujuan pembelajaran</h4><ul>${b.tujuan.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+      ${b.isi}
+      <section class="quiz" id="kuis">
+        <h3>Kuis Bab ${b.no}</h3>
+        <p class="muted">Pilih jawaban lalu klik Periksa. Nilai terbaikmu tersimpan.</p>
+        ${b.kuis.map((k, j) => `<div class="q"><p>${j + 1}. ${esc(k.q)}</p><div class="opts">${order(id + j, k.o.length).map((n) => { const o = k.o[n];
+          let cls = q.pick[j] === n ? 'sel' : '';
+          if (q.checked) cls = n === k.a ? 'benar' : q.pick[j] === n ? 'salah' : '';
+          return `<label class="opt ${cls}"><input type="radio" name="q${j}" value="${n}" ${q.pick[j] === n ? 'checked' : ''} ${q.checked ? 'disabled' : ''} data-q="${j}">${esc(o)}</label>`;
+        }).join('')}</div>${q.checked ? `<div class="expl">${q.pick[j] === k.a ? '✅ Benar.' : '❌ Kurang tepat.'} ${esc(k.e)}</div>` : ''}</div>`).join('')}
+        ${q.checked
+          ? `<div class="score">Nilai: ${benar} / ${b.kuis.length}${benar === b.kuis.length ? ' · Sempurna!' : ''}</div><button class="btn" id="ulang">Ulangi kuis</button>`
+          : `<button class="btn primary" id="periksa">Periksa jawaban</button>`}
+      </section>
+      <div class="pager">
+        ${i > 0 ? `<a class="btn" href="#${list[i - 1].id}">← ${esc(list[i - 1].judul)}</a>` : '<span></span>'}
+        ${i < list.length - 1 ? `<a class="btn" href="#${list[i + 1].id}">${esc(list[i + 1].judul)} →</a>` : `<a class="btn" href="#${b.slug}">Kembali ke daftar bab</a>`}
+      </div>
+    </article>
+    <aside class="side-panel">
+      <div class="panel pad">
+        <h3 style="margin:0 0 8px">Status</h3>
+        <p class="muted" style="margin:0 0 10px">${p.selesai ? 'Bab ini sudah selesai.' : 'Tandai setelah selesai membaca dan mengerjakan kuis.'}</p>
+        <button class="btn ${p.selesai ? '' : 'primary'} block" id="selesai">${p.selesai ? '✓ Sudah selesai (batalkan)' : 'Tandai selesai'}</button>
+        ${p.total ? `<p class="muted" style="margin:10px 0 0">Nilai kuis terakhir ${p.skor}/${p.total} · terbaik ${p.best ?? p.skor}/${p.total}</p>` : ''}
+      </div>
+      <div class="panel pad notes">
+        <h3 style="margin:0 0 8px">Catatan pribadi</h3>
+        <textarea id="catatan" placeholder="Tulis ringkasan atau hal penting dari bab ini…">${esc(p.catatan || '')}</textarea>
+        <div class="saved" id="saved"></div>
+      </div>
+      <a class="btn block" href="#kuis" id="toKuis">Lompat ke kuis ↓</a>
+    </aside>
+  </div>`;
+}
+
+function bindBab(id) {
+  const b = BAB[id], q = QZ[id];
+  document.querySelectorAll('[data-q]').forEach((r) => r.addEventListener('change', () => {
+    q.pick[r.dataset.q] = Number(r.value);
+    r.closest('.opts').querySelectorAll('.opt').forEach((o) => o.classList.toggle('sel', o.contains(r)));
+  }));
+  const per = $('#periksa');
+  if (per) per.onclick = () => {
+    if (Object.keys(q.pick).length < b.kuis.length) { toast('Jawab semua soal dulu ya'); return; }
+    q.checked = true;
+    const skor = b.kuis.filter((k, j) => q.pick[j] === k.a).length;
+    const prev = PROG[id]?.best ?? -1;
+    saveProg(id, { skor, total: b.kuis.length, best: Math.max(prev, skor) });
+    render();
+    document.getElementById('kuis').scrollIntoView({ block: 'start' });
+  };
+  const ul = $('#ulang');
+  if (ul) ul.onclick = () => { QZ[id] = { pick: {}, checked: false }; render(); document.getElementById('kuis').scrollIntoView({ block: 'start' }); };
+  $('#selesai').onclick = () => {
+    const now = !PROG[id]?.selesai;
+    saveProg(id, { selesai: now });
+    toast(now ? 'Bab ditandai selesai' : 'Tanda selesai dibatalkan');
+    render();
+  };
+  $('#toKuis').onclick = (e) => { e.preventDefault(); document.getElementById('kuis').scrollIntoView({ block: 'start' }); };
+  const ta = $('#catatan');
+  let h;
+  ta.oninput = () => {
+    $('#saved').textContent = 'Menyimpan…';
+    clearTimeout(h);
+    h = setTimeout(async () => { await saveProg(id, { catatan: ta.value }); $('#saved').textContent = 'Tersimpan'; }, 800);
+  };
+}
+
+function viewGlosarium(filter = '') {
+  const f = filter.toLowerCase();
+  return SLUGS.map((s) => {
+    const items = M[s].glosarium.filter(([k, v]) => !f || (k + ' ' + v).toLowerCase().includes(f));
+    if (!items.length) return '';
+    return `<h2 class="section-title"><span class="dot ${s}"></span> ${esc(M[s].judul)}</h2>
+      <div class="glos">${items.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join('')}</div>`;
+  }).join('') || '<p class="muted">Istilah tidak ditemukan.</p>';
+}
+
+const TEXT = {};
+function plain(id) {
+  if (!TEXT[id]) { const d = document.createElement('div'); d.innerHTML = BAB[id].isi; TEXT[id] = d.textContent.replace(/\s+/g, ' '); }
+  return TEXT[id];
+}
+function viewCari(q) {
+  const term = q.trim().toLowerCase();
+  if (term.length < 2) return '<p class="muted">Ketik minimal 2 huruf.</p>';
+  const hi = (s) => esc(s).replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark>${m}</mark>`);
+  const bab = Object.keys(BAB).map((id) => {
+    const t = plain(id), low = t.toLowerCase(), at = low.indexOf(term);
+    const inTitle = BAB[id].judul.toLowerCase().includes(term);
+    if (at < 0 && !inTitle) return null;
+    const cuplik = at >= 0 ? '…' + t.slice(Math.max(0, at - 70), at + 110) + '…' : '';
+    return { id, cuplik };
+  }).filter(Boolean);
+  const glos = SLUGS.flatMap((s) => M[s].glosarium.filter(([k, v]) => (k + ' ' + v).toLowerCase().includes(term)));
+  return `<h2 class="section-title">${bab.length} bab mengandung “${esc(q)}”</h2>
+    ${bab.map((r) => `<a class="result" href="#${r.id}"><b>${hi(BAB[r.id].judul)}</b><br><small>${esc(M[BAB[r.id].slug].judul)} · Bab ${BAB[r.id].no}</small><div class="muted">${hi(r.cuplik)}</div></a>`).join('')}
+    ${glos.length ? `<h2 class="section-title">Istilah</h2><div class="glos">${glos.map(([k, v]) => `<div><b>${hi(k)}</b>${hi(v)}</div>`).join('')}</div>` : ''}`;
+}
+
+// ---------- router ----------
 let lastRoute = null;
-function render(keepFocus = false) {
+function route() { const h = location.hash.slice(1); return M[h] || BAB[h] || h === 'glosarium' ? h : 'dashboard'; }
+function render() {
   if ($('#appView').hidden) return;
-  keepFocus = keepFocus || document.activeElement?.id === 'q';
-  const route = MODUL[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard';
-  if (route !== lastRoute) { st.tab = 'produk'; st.q = ''; lastRoute = route; }
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
-  $('#pageTitle').textContent = MODUL[route]?.judul || 'Dashboard';
-  $('#view').innerHTML = MODUL[route] ? viewModul(route) : viewDashboard();
-  if (MODUL[route]) bindModul(route);
-  if (keepFocus && $('#q')) { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  const r = route(), q = $('#search').value;
+  const changed = r !== lastRoute; lastRoute = r;
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === (BAB[r] ? BAB[r].slug : r)));
+  let html, title;
+  if (q.trim() && !BAB[r]) { title = 'Hasil pencarian'; html = viewCari(q); }
+  else if (M[r]) { title = M[r].judul; html = viewModul(r); }
+  else if (BAB[r]) { title = M[BAB[r].slug].judul; html = viewBab(r); }
+  else if (r === 'glosarium') { title = 'Glosarium'; html = viewGlosarium(); }
+  else { title = 'Dashboard'; html = viewDashboard(); }
+  $('#pageTitle').textContent = title;
+  const y = window.scrollY;
+  $('#view').innerHTML = html;
+  if (BAB[r]) bindBab(r);
+  window.scrollTo(0, changed ? 0 : y);
+}
+function softRender() {
+  const a = document.activeElement;
+  if (a && (a.id === 'catatan' || a.id === 'search')) return;
+  render();
 }
 
 function showApp(on) {
-  $('#loginView').hidden = on;
-  $('#appView').hidden = !on;
+  $('#loginView').hidden = on; $('#appView').hidden = !on;
   try { on ? sessionStorage.setItem('tw-login', '1') : sessionStorage.removeItem('tw-login'); } catch {}
-  if (on) render();
+  if (on) { setNote(); render(); }
 }
-
 $('#loginForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(e.target));
@@ -455,14 +570,14 @@ $('#loginForm').addEventListener('submit', (e) => {
 });
 $('#logoutBtn').onclick = () => showApp(false);
 $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
-document.querySelectorAll('nav a').forEach((a) => a.addEventListener('click', () => $('#sidebar').classList.remove('open')));
-window.addEventListener('hashchange', () => render());
+document.querySelectorAll('nav a').forEach((a) => a.addEventListener('click', () => { $('#sidebar').classList.remove('open'); $('#search').value = ''; }));
+$('#search').addEventListener('input', () => { if (BAB[route()]) location.hash = 'dashboard'; render(); });
+window.addEventListener('hashchange', () => { if (BAB[route()]) $('#search').value = ''; render(); });
 
 let wasIn = false;
 try { wasIn = sessionStorage.getItem('tw-login') === '1'; } catch {}
 showApp(wasIn);
 }
 </script>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </body>
 </html>

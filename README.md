@@ -61,7 +61,13 @@ public/css/style.css
 
 Untuk mengulang dari awal (data contoh), hapus file `db/workspace.db` lalu jalankan ulang.
 
-## Versi online (tanpa install)
+## Versi online: platform belajar (tanpa install)
 
-`online/index.html` adalah versi satu halaman yang dipublish sebagai artifact di claude.ai.
-Datanya tersimpan online dan langsung sinkron di semua perangkat yang membuka link-nya.
+Folder `online/` berisi platform pembelajaran yang dipublish sebagai artifact di claude.ai:
+
+- 3 modul: Radio Komunikasi Hytera, Fiber Optic, Tower Telekomunikasi
+- 24 bab materi (rumus, tabel, diagram, contoh soal), 120 soal kuis, 75 istilah glosarium
+- Progres, nilai kuis dan catatan pribadi tersimpan online per akun
+- Pencarian materi dan istilah
+
+Isi materi ada di `online/materi/radio.js`, `fiber.js`, `tower.js`.
