@@ -65,9 +65,10 @@ Untuk mengulang dari awal (data contoh), hapus file `db/workspace.db` lalu jalan
 
 Folder `online/` berisi platform pembelajaran yang dipublish sebagai artifact di claude.ai:
 
-- 3 modul: Radio Komunikasi Hytera, Fiber Optic, Tower Telekomunikasi
-- 24 bab materi (rumus, tabel, diagram, contoh soal), 120 soal kuis, 75 istilah glosarium
+- 4 modul: Dasar Jaringan Telkomsel × ZTE, Radio Komunikasi Hytera, Fiber Optic, Tower Telekomunikasi
+- 33 bab materi termasuk studi kasus tambang & smelter, 165 soal kuis, 96 istilah glosarium
+- Animasi interaktif (pit tambang, microwave + hujan, GPON, handover) dan 10 kalkulator teknik
 - Progres, nilai kuis dan catatan pribadi tersimpan online per akun
 - Pencarian materi dan istilah
 
-Isi materi ada di `online/materi/radio.js`, `fiber.js`, `tower.js`.
+Isi materi ada di `online/materi/*.js`; animasi dan kalkulator di `online/fitur.js`.

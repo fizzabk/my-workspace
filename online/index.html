@@ -156,6 +156,7 @@ body{overflow-x:clip}
 .hero-learn .big{font-size:44px;font-weight:800;line-height:1}
 .next-card{background:rgba(255,255,255,.07);border-radius:12px;padding:16px;display:grid;gap:6px}
 .next-card .btn{justify-self:start;margin-top:6px}
+.cards.four{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:760px){.cards.four{grid-template-columns:minmax(0,1fr)}}
 .card-meta.three{grid-template-columns:1fr 1fr 1fr}
 .bab-list{display:grid;gap:10px}
 .bab-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);border:2px solid transparent}
@@ -210,6 +211,30 @@ mark{background:#fff1a8;padding:0 2px;border-radius:3px}
 .demo-note{background:#eef2ff;border:1px solid #c9d4ff;color:#26357a;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
 #loginView[hidden],#appView[hidden]{display:none}
 :focus-visible{outline:3px solid rgba(31,94,255,.45);outline-offset:2px}
+:root{--zte:#e0344b}
+.dot.zte{background:var(--zte)}.card.zte{border-color:var(--zte)}.modul-head.zte{border-color:var(--zte)}
+.zte .prog i,.prog.zte i{background:var(--zte)}.zte .bab-item.done .bab-no{background:var(--zte)}
+.card.zte .card-ico{background:#fdecee}
+.anim-box{border:2px solid #d5dcf0;border-radius:14px;padding:14px 16px;margin:24px 0;background:#fbfcff}
+.anim-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.anim-desc{margin:6px 0 10px}
+.anim-stage{border-radius:10px;overflow:hidden;background:#fff}
+.anim-svg{margin:0;max-width:none}
+.anim-ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin-top:12px}
+.ctl{display:block;font-size:13px;font-weight:600}.ctl output{font-weight:800}.ctl input[type=range]{display:block;width:100%;padding:0;height:32px;margin-top:4px}
+.ctl.chk{display:flex;gap:8px;align-items:center}.ctl.chk input{width:20px;height:20px}
+.anim-read{margin-top:10px;font-size:14px;background:#eef2ff;border-radius:8px;padding:8px 12px;min-height:38px}
+.article pre{background:#0f1a2e;color:#d8e2ff;border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5}
+.article pre code{background:none;color:inherit;padding:0}
+.calc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.calc h3{margin:0 0 10px;font-size:16px}
+.calc-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.calc-in label{font-size:12px;font-weight:600}.calc-in input{font-size:16px;padding:7px 10px}
+.calc-out{margin:12px 0 10px;display:grid;gap:6px}
+.res{display:flex;justify-content:space-between;gap:10px;background:#f4f6fb;border-radius:8px;padding:7px 10px;font-size:14px}
+.res.good{background:#e3f7ee}.res.bad{background:#fdecee}
+.calc-nav{display:flex;gap:8px;margin:10px 0}.calc-nav .chip{font-size:14px;padding:6px 14px}
+@media (max-width:760px){.calc-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.side-panel{position:static}.hero-learn{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.article{padding:20px 16px}.topbar{flex-wrap:wrap}.topsearch{width:100%;order:3}.hero-learn h2{font-size:24px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -222,9 +247,11 @@ mark{background:#fff1a8;padding:0 2px;border-radius:3px}
       <div class="brand"><span class="logo">◉</span> TelcoWorkspace</div>
       <h1>Belajar telekomunikasi dari dasar sampai lapangan.</h1>
       <ul class="hero-list">
-        <li><span class="dot radio"></span>Radio Komunikasi Hytera · 8 bab</li>
-        <li><span class="dot fiber"></span>Fiber Optic · 8 bab</li>
-        <li><span class="dot tower"></span>Tower Telekomunikasi · 8 bab</li>
+        <li><span class="dot zte"></span>Dasar Jaringan Telkomsel × ZTE</li>
+        <li><span class="dot radio"></span>Radio Komunikasi Hytera</li>
+        <li><span class="dot fiber"></span>Fiber Optic</li>
+        <li><span class="dot tower"></span>Tower Telekomunikasi</li>
+        <li>Studi kasus tambang & smelter · animasi · kalkulator</li>
       </ul>
     </div>
     <form class="login-card" id="loginForm">
@@ -245,10 +272,12 @@ mark{background:#fff1a8;padding:0 2px;border-radius:3px}
     <nav>
       <a href="#dashboard" data-route="dashboard"><span class="ico">▦</span> Dashboard</a>
       <div class="nav-label">Modul Pembelajaran</div>
+      <a href="#zte" data-route="zte"><span class="dot zte"></span> Dasar Telkomsel × ZTE</a>
       <a href="#radio" data-route="radio"><span class="dot radio"></span> Radio Komunikasi Hytera</a>
       <a href="#fiber" data-route="fiber"><span class="dot fiber"></span> Fiber Optic</a>
       <a href="#tower" data-route="tower"><span class="dot tower"></span> Tower Telekomunikasi</a>
       <div class="nav-label">Referensi</div>
+      <a href="#kalkulator" data-route="kalkulator"><span class="ico">∑</span> Kalkulator</a>
       <a href="#glosarium" data-route="glosarium"><span class="ico">Aa</span> Glosarium</a>
     </nav>
     <div class="sidebar-foot">
@@ -271,12 +300,16 @@ mark{background:#fff1a8;padding:0 2px;border-radius:3px}
 <script src="materi/radio.js"></script>
 <script src="materi/fiber.js"></script>
 <script src="materi/tower.js"></script>
+<script src="materi/zte.js"></script>
+<script src="materi/kasus.js"></script>
+<script src="fitur.js"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const M = window.MATERI;
-const SLUGS = ['radio', 'fiber', 'tower'];
+const SLUGS = ['zte', 'radio', 'fiber', 'tower'];
+const F = window.FITUR;
 const BAB = {};
 SLUGS.forEach((s) => M[s].bab.forEach((b, i) => { BAB[b.id] = { ...b, slug: s, no: i + 1 }; }));
 
@@ -346,7 +379,7 @@ const nextBab = () => {
   for (const s of SLUGS) for (const b of M[s].bab) if (!PROG[b.id]?.selesai) return BAB[b.id];
   return null;
 };
-const ICON = { radio: '📻', fiber: '🔆', tower: '🗼' };
+const ICON = { zte: '📶', radio: '📻', fiber: '🔆', tower: '🗼' };
 
 // ---------- views ----------
 function viewDashboard() {
@@ -360,7 +393,7 @@ function viewDashboard() {
   <div class="hero-learn">
     <div>
       <h2>${done === 0 ? 'Mulai perjalanan belajarmu.' : done === total ? 'Semua materi selesai. Mantap!' : `Kamu sudah menyelesaikan ${done} dari ${total} bab.`}</h2>
-      <p>24 bab materi lengkap tentang radio Hytera, fiber optic dan tower telekomunikasi, lengkap dengan rumus, contoh soal, kuis dan glosarium.</p>
+      <p>${total} bab materi: dasar jaringan Telkomsel × ZTE, radio Hytera, fiber optic dan tower, termasuk studi kasus tambang & smelter, perhitungan lapangan, animasi interaktif dan kalkulator.</p>
       <div class="prog all"><i style="width:${pct}%"></i></div>
       <p style="margin-top:8px">${pct}% selesai${avg != null ? ` · rata-rata nilai kuis ${avg}` : ''}</p>
     </div>
@@ -379,7 +412,7 @@ function viewDashboard() {
     <div class="stat"><span>Istilah glosarium</span><b>${SLUGS.reduce((a, s) => a + M[s].glosarium.length, 0)}</b></div>
   </div>
   <h2 class="section-title">Modul Pembelajaran</h2>
-  <div class="cards">${st.map((x) => `
+  <div class="cards four">${st.map((x) => `
     <a class="card ${x.s}" href="#${x.s}">
       <div class="card-ico">${ICON[x.s]}</div>
       <h3>${esc(M[x.s].judul)}</h3><p>${esc(M[x.s].desk)}</p>
@@ -533,7 +566,7 @@ function viewCari(q) {
 
 // ---------- router ----------
 let lastRoute = null;
-function route() { const h = location.hash.slice(1); return M[h] || BAB[h] || h === 'glosarium' ? h : 'dashboard'; }
+function route() { const h = location.hash.slice(1); return M[h] || BAB[h] || h === 'glosarium' || h === 'kalkulator' ? h : 'dashboard'; }
 function render() {
   if ($('#appView').hidden) return;
   const r = route(), q = $('#search').value;
@@ -544,16 +577,20 @@ function render() {
   else if (M[r]) { title = M[r].judul; html = viewModul(r); }
   else if (BAB[r]) { title = M[BAB[r].slug].judul; html = viewBab(r); }
   else if (r === 'glosarium') { title = 'Glosarium'; html = viewGlosarium(); }
+  else if (r === 'kalkulator') { title = 'Kalkulator Teknik'; html = F.viewKalkulator(); }
   else { title = 'Dashboard'; html = viewDashboard(); }
   $('#pageTitle').textContent = title;
   const y = window.scrollY;
+  F.stopAll();
   $('#view').innerHTML = html;
   if (BAB[r]) bindBab(r);
+  if (r === 'kalkulator') F.bindKalkulator($('#view'));
+  F.mount($('#view'));
   window.scrollTo(0, changed ? 0 : y);
 }
 function softRender() {
   const a = document.activeElement;
-  if (a && (a.id === 'catatan' || a.id === 'search')) return;
+  if (a && (a.id === 'catatan' || a.id === 'search' || a.closest('.anim-box, .calc'))) return;
   render();
 }
 
