@@ -60,3 +60,8 @@ public/css/style.css
 | `aktivitas` | Log aktivitas pengguna |
 
 Untuk mengulang dari awal (data contoh), hapus file `db/workspace.db` lalu jalankan ulang.
+
+## Versi online (tanpa install)
+
+`online/index.html` adalah versi satu halaman yang dipublish sebagai artifact di claude.ai.
+Datanya tersimpan online dan langsung sinkron di semua perangkat yang membuka link-nya.
