@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football Core Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">⚽ <b>FOOTBALL CORE</b> STUDIO</div>
+  <div class="tplbar">
+    <label>Template</label>
+    <select id="tplSelect"></select>
+    <button id="tplNew" title="Template baru dari yang aktif">+ Baru</button>
+    <button id="tplSave" class="primary">💾 Simpan</button>
+    <button id="tplDelete" class="danger" title="Hapus template">🗑</button>
+    <button id="tplExport" title="Ekspor template ke file .json">⬇ Ekspor</button>
+    <label class="btn" title="Impor template .json">⬆ Impor<input type="file" id="tplImport" accept=".json" hidden></label>
+    <span id="dirty" class="muted"></span>
+  </div>
+</header>
+
+<main>
+  <!-- KIRI: editor template -->
+  <section class="col" id="colTemplate">
+    <h2>Template</h2>
+    <div class="field"><label>Nama template</label><input id="tplName"></div>
+    <div id="tplForm"></div>
+  </section>
+
+  <!-- TENGAH: klip -->
+  <section class="col" id="colClips">
+    <h2>Klip <span class="muted" id="clipCount"></span></h2>
+    <label class="drop" id="drop">
+      <input type="file" id="clipInput" accept="video/*" multiple hidden>
+      <div>⬆ Tarik & lepas video di sini, atau klik untuk pilih<br><small>bisa banyak sekaligus · mp4 / mov / webm / mkv</small></div>
+    </label>
+    <div class="row gap">
+      <button id="shuffle">🔀 Acak urutan</button>
+      <button id="clearClips" class="danger">Kosongkan</button>
+      <span class="muted" id="totalDur"></span>
+    </div>
+    <div id="clipList"></div>
+  </section>
+
+  <!-- KANAN: preview, library, render -->
+  <section class="col" id="colRight">
+    <h2>Preview</h2>
+    <div class="previews">
+      <div>
+        <div class="phone" id="phone">
+          <video id="pv" playsinline></video>
+          <canvas id="pvOverlay"></canvas>
+          <canvas id="pvCard"></canvas>
+        </div>
+        <div class="row gap center">
+          <button id="playSeq" class="primary">▶ Preview urutan + jeda</button>
+          <button id="stopSeq">■</button>
+        </div>
+        <div class="muted small center" id="seqInfo">Preview kasar di browser — hasil akhir dari tombol Render.</div>
+      </div>
+      <div>
+        <div class="muted small">Kartu jeda</div>
+        <canvas id="cardPreview" class="mini"></canvas>
+        <button id="playSfx">🔊 Tes suara jeda</button>
+      </div>
+    </div>
+
+    <h2>Render</h2>
+    <div class="field"><label>Nama file output</label><input id="outName" value="football_core"></div>
+    <button id="renderBtn" class="primary big">🎬 RENDER VIDEO</button>
+    <div class="progress"><div id="bar"></div></div>
+    <pre id="log"></pre>
+    <div id="outputs"></div>
+
+    <h2>Library</h2>
+    <div class="lib">
+      <div class="libhead"><b>Suara jeda (SFX)</b>
+        <label class="btn small">+ Upload<input type="file" data-kind="sounds" accept="audio/*" multiple hidden></label></div>
+      <div id="libSounds"></div>
+      <div class="libhead"><b>Musik latar</b>
+        <label class="btn small">+ Upload<input type="file" data-kind="music" accept="audio/*" multiple hidden></label></div>
+      <div id="libMusic"></div>
+      <div class="libhead"><b>Font</b>
+        <label class="btn small">+ Upload .ttf/.otf<input type="file" data-kind="fonts" accept=".ttf,.otf,.woff,.woff2" multiple hidden></label></div>
+      <div id="libFonts"></div>
+      <div class="libhead"><b>Gambar latar kartu</b>
+        <label class="btn small">+ Upload<input type="file" data-kind="images" accept="image/*" multiple hidden></label></div>
+      <div id="libImages"></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
