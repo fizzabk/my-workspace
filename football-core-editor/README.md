@@ -7,6 +7,26 @@ persis seperti video referensi.
 Cukup masukkan video yang kamu temukan di IG atau TikTok, potong momen terbaiknya, lalu export.
 Jeda otomatis disisipkan di antara setiap klip.
 
+## Dua template
+
+| Template | Untuk | Isi |
+|---|---|---|
+| **Jeda Football Core** | Shorts 9:16 & video long 16:9 | Klip diselingi jeda hitam "football core."; versi 16:9 memakai glitch bar warna TV + Quicklaugh27 |
+| **Ranking Top 5** | YouTube Shorts 9:16 | Judul "RANKING FOOTBALL CORE", sub-judul, daftar nomor 1–5 dengan label merah, teks tengah, caption kotak kuning per klip, jeda hitam di antara klip |
+
+Pilih template di bagian atas aplikasi. Daftar klip tetap sama saat berganti template.
+
+### Template Ranking Top 5
+
+- Klip paling atas tampil pertama sebagai nomor terbesar (hitung mundur), klip paling bawah jadi **nomor 1**.
+  Bisa diubah menjadi urutan naik di tab *Teks*.
+- Klik klip, lalu isi **Label di samping nomor** (misalnya `That nutmeg 🔥`) dan, kalau mau,
+  **Caption kotak kuning** (misalnya `FIFA STREET IN THE CLASSROOM 😅`). Emoji didukung.
+- Judul (2 bagian + warnanya), font judul, ukuran, posisi, sub-judul, teks tengah, dan warna label semuanya bisa diubah.
+- Jumlah nomor mengikuti jumlah klip (maksimal 10).
+- Teks digambar dengan font Barlow Condensed / Anton / Bebas Neue untuk judul dan Poppins untuk teks lain.
+  Pratinjau di editor sama persis dengan hasil export.
+
 ## Fitur
 
 - **Template jeda otomatis**: layar hitam, teks `football core.` di tengah, dan backsound jeda
@@ -64,8 +84,9 @@ Browser akan terbuka di **http://127.0.0.1:8765**. Aplikasi hanya berjalan di ko
 ```
 server.py          server lokal + API
 engine.py          mesin render ffmpeg (jeda, teks, glitch, mixing audio)
-static/            antarmuka editor (HTML/CSS/JS)
-assets/            font Montserrat (lisensi OFL) + backsound jeda bawaan
+static/            antarmuka editor (HTML/CSS/JS); ranking.js menggambar teks template Ranking
+assets/            font (Montserrat, Poppins, Barlow Condensed, Anton, Bebas Neue, Plus Jakarta Sans;
+                   semuanya lisensi OFL) + backsound jeda bawaan
 data/              video yang kamu masukkan + file proyek (dibuat otomatis)
 exports/           hasil export (dibuat otomatis)
 ```

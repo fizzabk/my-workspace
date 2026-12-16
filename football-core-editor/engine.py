@@ -342,7 +342,7 @@ def render_clip(src, t_in, nframes, fmt, settings, textfile_rel, out_video, out_
                      f"vsbmc=1[mi]")
         inp = "[mi]"
     chain.append(_fit_chain(settings[f"fit_{fmt}"], W, H, inp, "[fit]"))
-    post = [f"fps={FPS}", "format=yuv420p"]
+    post = [f"fps={FPS}", "tpad=stop_mode=clone:stop_duration=2", "format=yuv420p"]
     if E:
         post += _glitch_filters(E, W, H, inten)
     if settings["text_on_clips"]:
@@ -354,6 +354,10 @@ def render_clip(src, t_in, nframes, fmt, settings, textfile_rel, out_video, out_
     _run(["-ss", f"{t_in:.3f}", "-i", src, "-filter_complex", fc, "-map", "[v]",
           "-frames:v", str(nframes)] + _venc(settings) + [out_video])
 
+    _clip_audio(src, t_in, dur, has_audio, settings, out_wav)
+
+
+def _clip_audio(src, t_in, dur, has_audio, settings, out_wav):
     samples = int(round(dur * SR))
     vol = float(settings["clip_volume"]) if settings["clip_audio"] else 0.0
     if has_audio and vol > 0:
@@ -468,8 +472,15 @@ def export(project, fmt, work_dir, out_path, progress=lambda p, msg: None):
             alist.append(a)
             frame_cursor += nframes
     total = frame_cursor / FPS
+    _assemble(project, settings, work_dir, vlist, alist, gap_starts, total, out_path,
+              progress, len(seq) / total_steps, (len(seq) + 1) / total_steps)
+    return {"duration": total, "segments": len(seq)}
 
-    progress((len(seq)) / total_steps, "Menggabungkan video")
+
+def _assemble(project, settings, work_dir, vlist, alist, gap_starts, total, out_path,
+              progress, p1, p2):
+    """Gabungkan segmen video, lalu campur audio klip + backsound jeda + musik."""
+    progress(p1, "Menggabungkan video")
     vtxt = os.path.join(work_dir, "videos.txt")
     atxt = os.path.join(work_dir, "audios.txt")
     for path, items in ((vtxt, vlist), (atxt, alist)):
@@ -481,7 +492,7 @@ def export(project, fmt, work_dir, out_path, progress=lambda p, msg: None):
     _run(["-f", "concat", "-safe", "0", "-i", vtxt, "-c", "copy", video_cat])
     _run(["-f", "concat", "-safe", "0", "-i", atxt, "-c", "copy", audio_cat])
 
-    progress((len(seq) + 1) / total_steps, "Mixing audio & finishing")
+    progress(p2, "Mixing audio & finishing")
     args = ["-i", video_cat, "-i", audio_cat]
     fc = []
     mix = ["[1:a]"]
@@ -517,4 +528,99 @@ def export(project, fmt, work_dir, out_path, progress=lambda p, msg: None):
              "-t", f"{total:.3f}", "-movflags", "+faststart", out_path]
     _run(args)
     progress(1.0, "Selesai")
+
+
+# ------------------------------------------------------------------ template Ranking
+
+RANKING_DEFAULTS = {
+    "template": "jeda",                     # jeda | ranking
+    "rk_title1": "RANKING",
+    "rk_title2": "FOOTBALL CORE",
+    "rk_color1": "#ffffff",
+    "rk_color2": "#ff2b3d",
+    "rk_title_font": "barlow",              # barlow | anton | bebas
+    "rk_title_size": 94,
+    "rk_title_y": 14,                       # % tinggi
+    "rk_subtitle": "The last one is the craziest (fr)",
+    "rk_center": "football core.",
+    "rk_label_color": "#ff2b3d",
+    "rk_countdown": True,                   # klip pertama = nomor terbesar
+    "rk_accumulate": False,                 # label klip sebelumnya tetap tampil
+    "rk_gap_duration": 0.6,
+    "rk_gap_at_end": True,
+    "rk_fit": "fill",
+}
+DEFAULT_SETTINGS.update(RANKING_DEFAULTS)
+
+
+def _overlay_seg(base_args, base_chain, overlay_png, nframes, settings, W, H, wm_rel, out_video):
+    """Render segmen: dasar (klip/hitam) + overlay PNG teks (dibuat oleh editor) + watermark."""
+    post = ["format=yuv420p"] + _watermark_filters(settings, W, H, wm_rel, True)
+    fc = (f"{base_chain}[b];[1:v]format=rgba,scale={W}:{H}[o];"
+          f"[b][o]overlay=0:0:format=auto,{','.join(post)}[v]")
+    _run(base_args + ["-loop", "1", "-framerate", str(FPS), "-i", overlay_png,
+                      "-filter_complex", fc, "-map", "[v]", "-frames:v", str(nframes)]
+         + _venc(settings) + [out_video])
+
+
+def export_ranking(project, work_dir, out_path, overlay_dir, progress=lambda p, m: None):
+    """Template 'Ranking Top N' untuk Shorts 9:16.
+    overlay_dir berisi clip_{i}.png (teks saat klip i) dan gap_{i}.png (teks saat jeda sesudahnya),
+    digambar oleh editor di browser supaya hasil export sama persis dengan pratinjau."""
+    settings = dict(DEFAULT_SETTINGS)
+    settings.update(project.get("settings") or {})
+    clips = [c for c in project.get("clips", []) if float(c["out"]) - float(c["in"]) > 0.05]
+    if not clips:
+        raise RenderError("Belum ada klip untuk di-export.")
+    os.makedirs(work_dir, exist_ok=True)
+    W, H = dims("9x16", settings)
+    wmfile = os.path.join(work_dir, "watermark.txt")
+    with open(wmfile, "w", encoding="utf-8") as f:
+        f.write(str(settings.get("watermark_text", "")))
+    wm_rel = os.path.relpath(wmfile, APP_DIR).replace("\\", "/")
+    gap_frames = max(1, int(round(float(settings["rk_gap_duration"]) * FPS)))
+
+    seq = []
+    for i, c in enumerate(clips):
+        seq.append(("clip", i))
+        if i < len(clips) - 1 or settings["rk_gap_at_end"]:
+            seq.append(("gap", i))
+    steps = len(seq) + 2
+    vlist, alist, gap_starts = [], [], []
+    cursor = 0
+    for idx, (kind, i) in enumerate(seq):
+        progress(idx / steps, f"Render {'jeda' if kind == 'gap' else 'klip'} {idx + 1}/{len(seq)}")
+        png = os.path.join(overlay_dir, f"{kind}_{i}.png")
+        if not os.path.exists(png):
+            raise RenderError(f"Overlay teks {kind}_{i}.png tidak ditemukan. Coba export ulang.")
+        v = os.path.join(work_dir, f"seg{idx:03d}.mp4")
+        a = os.path.join(work_dir, f"seg{idx:03d}.wav")
+        if kind == "clip":
+            c = clips[i]
+            t_in = float(c["in"])
+            n = max(1, int(round((float(c["out"]) - t_in) * FPS)))
+            inp = "[0:v]"
+            pre = ""
+            src_fps = float(c.get("fps") or 30)
+            if settings.get("motion_smooth") and src_fps < FPS - 5:
+                pre = (f"[0:v]minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:"
+                       f"vsbmc=1[mi];")
+                inp = "[mi]"
+            chain = (pre + _fit_chain(settings["rk_fit"], W, H, inp, "[fit]") +
+                     f";[fit]fps={FPS},tpad=stop_mode=clone:stop_duration=2,format=yuv420p")
+            _overlay_seg(["-ss", f"{t_in:.3f}", "-i", c["path"]], chain, png, n, settings,
+                         W, H, wm_rel, v)
+            _clip_audio(c["path"], t_in, n / FPS, bool(c.get("has_audio", True)), settings, a)
+        else:
+            n = gap_frames
+            gap_starts.append(cursor / FPS)
+            _overlay_seg(["-f", "lavfi", "-i", f"color=c=black:s={W}x{H}:r={FPS}"], "[0:v]null",
+                         png, n, settings, W, H, wm_rel, v)
+            _silence_wav(int(round(n / FPS * SR)), a)
+        vlist.append(v)
+        alist.append(a)
+        cursor += n
+    total = cursor / FPS
+    _assemble(project, settings, work_dir, vlist, alist, gap_starts, total, out_path,
+              progress, len(seq) / steps, (len(seq) + 1) / steps)
     return {"duration": total, "segments": len(seq)}

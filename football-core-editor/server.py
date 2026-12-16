@@ -77,7 +77,7 @@ def media_path(p, mid):
     return os.path.join(MEDIA_DIR, m["file"]) if m else None
 
 
-def run_export(job_id, fmt):
+def run_export(job_id, fmt, overlay_set=None):
     job = JOBS[job_id]
     try:
         with LOCK:
@@ -102,9 +102,14 @@ def run_export(job_id, fmt):
             job["progress"] = round(v, 3)
             job["message"] = msg
 
-        res = engine.export({"clips": clips, "settings": p["settings"],
-                             "backsound_path": bs, "music_path": mu},
-                            fmt, wdir, out_path, prog)
+        proj = {"clips": clips, "settings": p["settings"], "backsound_path": bs, "music_path": mu}
+        if p["settings"].get("template") == "ranking":
+            out_name = f"ranking_9x16_{stamp}.mp4"
+            out_path = os.path.join(EXPORT_DIR, out_name)
+            odir = os.path.join(WORK_DIR, "ov_" + str(overlay_set or ""))
+            res = engine.export_ranking(proj, wdir, out_path, odir, prog)
+        else:
+            res = engine.export(proj, fmt, wdir, out_path, prog)
         job.update(status="done", progress=1.0, message="Selesai", file=out_name,
                    duration=res["duration"])
     except Exception as e:  # noqa
@@ -112,6 +117,8 @@ def run_export(job_id, fmt):
         job.update(status="error", message=str(e))
     finally:
         shutil.rmtree(os.path.join(WORK_DIR, job_id), ignore_errors=True)
+        if overlay_set:
+            shutil.rmtree(os.path.join(WORK_DIR, "ov_" + overlay_set), ignore_errors=True)
 
 
 def open_folder(path):
@@ -216,6 +223,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_file(DEFAULT_BACKSOUND)
         if path == "/assets/font":
             return self._send_file(os.path.join(APP_DIR, engine.FONT_REL))
+        if path.startswith("/assets/fonts/"):
+            name = os.path.basename(path)
+            return self._send_file(os.path.join(APP_DIR, "assets", "fonts", name))
         if path.startswith("/media/"):
             mid = path[len("/media/"):]
             with LOCK:
@@ -258,7 +268,9 @@ class Handler(BaseHTTPRequestHandler):
                                 clips.append({"id": c.get("id") or uuid.uuid4().hex[:10],
                                               "media": c["media"],
                                               "in": max(0.0, float(c["in"])),
-                                              "out": max(0.0, float(c["out"]))})
+                                              "out": max(0.0, float(c["out"])),
+                                              "label": str(c.get("label") or "")[:120],
+                                              "note": str(c.get("note") or "")[:120]})
                         p["clips"] = clips
                     if "settings" in body:
                         for k, v in body["settings"].items():
@@ -282,8 +294,21 @@ class Handler(BaseHTTPRequestHandler):
                     os.makedirs(THUMB_DIR, exist_ok=True)
                     save_project({"media": {}, "clips": [], "settings": keep_settings})
                 return self._json({"ok": True})
+            if path == "/api/overlay":
+                oset = re.sub(r"[^a-z0-9]", "", q.get("set", [""])[0])[:20]
+                name = q.get("name", [""])[0]
+                if not oset or not re.fullmatch(r"(clip|gap)_\d{1,3}\.png", name):
+                    return self._err("nama overlay tidak valid")
+                n = int(self.headers.get("Content-Length") or 0)
+                d = os.path.join(WORK_DIR, "ov_" + oset)
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(self.rfile.read(n))
+                return self._json({"ok": True})
             if path == "/api/export":
-                fmt = self._body_json().get("format")
+                body = self._body_json()
+                fmt = body.get("format")
+                oset = re.sub(r"[^a-z0-9]", "", str(body.get("overlay_set") or ""))[:20] or None
                 if fmt not in engine.FORMATS:
                     return self._err("format tidak dikenal")
                 if not engine.FFMPEG:
@@ -291,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
                 jid = uuid.uuid4().hex[:10]
                 JOBS[jid] = {"id": jid, "format": fmt, "status": "running", "progress": 0,
                              "message": "Menyiapkan..."}
-                threading.Thread(target=run_export, args=(jid, fmt), daemon=True).start()
+                threading.Thread(target=run_export, args=(jid, fmt, oset), daemon=True).start()
                 return self._json(JOBS[jid])
             if path == "/api/open-exports":
                 return self._json({"ok": open_folder(EXPORT_DIR)})
