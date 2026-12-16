@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football Core Editor</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="ball">⚽</span> Football Core Editor <span class="tag">template jeda</span></div>
+  <div class="top-actions">
+    <label class="btn primary">
+      + Tambah Video
+      <input id="fileInput" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" multiple hidden>
+    </label>
+    <button id="btnSeq" class="btn">▶ Pratinjau Urutan</button>
+    <button id="btnReset" class="btn ghost" title="Hapus semua video dari proyek">Proyek Baru</button>
+  </div>
+</header>
+
+<div id="ffmpegWarn" class="warn" hidden>
+  ffmpeg tidak ditemukan di komputer ini, jadi export belum bisa jalan. Lihat README bagian "Install ffmpeg".
+</div>
+
+<main class="layout">
+  <!-- KIRI: daftar klip -->
+  <section class="panel clips-panel">
+    <div class="panel-head">
+      <h2>Urutan Klip</h2>
+      <span id="totalDur" class="muted"></span>
+    </div>
+    <div id="clipList" class="clip-list"></div>
+    <div id="emptyHint" class="empty">
+      <p><b>Belum ada video.</b></p>
+      <p>Klik <b>+ Tambah Video</b> atau seret file video (hasil download IG/TikTok) ke jendela ini.</p>
+      <p class="muted">Jeda “football core.” otomatis disisipkan di antara setiap klip.</p>
+    </div>
+    <div id="uploads"></div>
+  </section>
+
+  <!-- TENGAH: editor / pratinjau -->
+  <section class="panel editor-panel">
+    <div class="panel-head">
+      <h2 id="editorTitle">Editor Klip</h2>
+      <div class="seg" id="aspectSeg">
+        <button data-aspect="9x16" class="on">9:16</button>
+        <button data-aspect="16x9">16:9</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <div id="stage" class="stage a9x16">
+        <video id="bgVideo" class="bg-video" muted playsinline preload="auto"></video>
+        <video id="video" class="main-video" playsinline preload="auto"></video>
+        <div id="gapLayer" class="gap-layer" hidden></div>
+        <div id="noiseLayer" class="noise-layer"></div>
+        <div id="caption" class="caption">football core.</div>
+        <div id="stageEmpty" class="stage-empty">Pilih atau tambah klip</div>
+        <div id="seqBadge" class="seq-badge" hidden>PRATINJAU URUTAN · <span id="seqInfo"></span></div>
+      </div>
+    </div>
+
+    <div id="trimUI">
+      <div class="transport">
+        <button id="btnBack1s" class="btn sm" title="Mundur 1 detik (Shift+←)">−1s</button>
+        <button id="btnPrevF" class="btn sm" title="Mundur 1 frame (←)">◀︎|</button>
+        <button id="btnPlay" class="btn sm play" title="Putar/Jeda (Spasi)">▶</button>
+        <button id="btnNextF" class="btn sm" title="Maju 1 frame (→)">|▶︎</button>
+        <button id="btnFwd1s" class="btn sm" title="Maju 1 detik (Shift+→)">+1s</button>
+        <span id="timeNow" class="time">00:00.00</span><span class="muted">/</span><span id="timeDur" class="time muted">00:00.00</span>
+        <label class="chk"><input type="checkbox" id="chkLoop"> Ulangi bagian terpilih</label>
+      </div>
+
+      <div id="track" class="track">
+        <div id="trackRange" class="track-range"></div>
+        <div id="handleIn" class="handle in" title="Seret untuk titik awal"></div>
+        <div id="handleOut" class="handle out" title="Seret untuk titik akhir"></div>
+        <div id="playhead" class="playhead"></div>
+      </div>
+
+      <div class="trim-row">
+        <div class="trim-box">
+          <button id="btnSetIn" class="btn sm accent">[ Set Awal (I)</button>
+          <input id="inInput" type="number" step="0.01" min="0">
+          <button id="btnGoIn" class="btn sm ghost" title="Lompat ke titik awal">↦</button>
+        </div>
+        <div class="trim-len">Durasi potongan: <b id="clipLen">0.00s</b></div>
+        <div class="trim-box">
+          <button id="btnGoOut" class="btn sm ghost" title="Lompat ke titik akhir">↤</button>
+          <input id="outInput" type="number" step="0.01" min="0">
+          <button id="btnSetOut" class="btn sm accent">Set Akhir (O) ]</button>
+        </div>
+      </div>
+      <div class="trim-row small">
+        <button id="btnPlayRange" class="btn sm">▶ Putar potongan</button>
+        <button id="btnFull" class="btn sm ghost">Pakai video penuh</button>
+        <button id="btnSplitMoment" class="btn sm" title="Buat klip baru dari video yang sama untuk memotong momen lain">⧉ Ambil momen lain dari video ini</button>
+      </div>
+      <p class="hint">Pintasan: <kbd>Spasi</kbd> putar · <kbd>I</kbd>/<kbd>O</kbd> titik awal/akhir · <kbd>←</kbd><kbd>→</kbd> per frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> per detik</p>
+    </div>
+  </section>
+
+  <!-- KANAN: pengaturan & export -->
+  <section class="panel side-panel">
+    <div class="box export-box">
+      <h2>Export</h2>
+      <div class="export-btns">
+        <button id="exp9" class="btn export" data-format="9x16">
+          <span class="ratio r916"></span><span><b>Export 9:16</b><small>1080×1920 · Reels/TikTok · glitch</small></span>
+        </button>
+        <button id="exp16" class="btn export" data-format="16x9">
+          <span class="ratio r169"></span><span><b>Export 16:9</b><small>1920×1080 · YouTube</small></span>
+        </button>
+      </div>
+      <div id="jobs"></div>
+      <div class="exports-head">
+        <h3>Hasil export</h3>
+        <button id="btnOpenExports" class="btn sm ghost">Buka folder</button>
+      </div>
+      <ul id="exportList" class="export-list"></ul>
+    </div>
+
+    <div class="box">
+      <h2>Jeda &amp; Keterangan</h2>
+      <label class="field">Teks keterangan
+        <input id="s_caption" type="text" maxlength="60">
+      </label>
+      <label class="field">Durasi jeda <span class="val" id="v_gap_duration"></span>
+        <input id="s_gap_duration" type="range" min="0.1" max="2" step="0.05">
+      </label>
+      <label class="field">Ukuran teks <span class="val" id="v_font_size"></span>
+        <input id="s_font_size" type="range" min="16" max="120" step="1">
+      </label>
+      <label class="field">Posisi teks (atas ↔ bawah) <span class="val" id="v_text_y"></span>
+        <input id="s_text_y" type="range" min="5" max="95" step="1">
+      </label>
+      <label class="chk"><input id="s_text_on_clips" type="checkbox"> Teks tetap tampil di atas klip</label>
+      <label class="chk"><input id="s_gap_at_start" type="checkbox"> Jeda juga di awal video</label>
+      <label class="chk"><input id="s_gap_at_end" type="checkbox"> Jeda juga di akhir video</label>
+    </div>
+
+    <div class="box">
+      <h2>Glitch <small>(khusus 9:16)</small></h2>
+      <label class="field">Intensitas <span class="val" id="v_glitch_intensity"></span>
+        <input id="s_glitch_intensity" type="range" min="0" max="2" step="0.1">
+      </label>
+      <label class="field">Glitch di ujung klip <span class="val" id="v_glitch_edge"></span>
+        <input id="s_glitch_edge" type="range" min="0" max="0.6" step="0.05">
+      </label>
+      <p class="hint">Glitch muncul di akhir klip, sepanjang jeda, dan awal klip berikutnya. Intensitas 0 = tanpa glitch.</p>
+    </div>
+
+    <div class="box">
+      <h2>Tampilan Video</h2>
+      <label class="field">Mode 9:16
+        <select id="s_fit_9x16">
+          <option value="fit">Fit + bar hitam (seperti referensi)</option>
+          <option value="fill">Penuh (crop)</option>
+          <option value="blur">Fit + latar blur</option>
+        </select>
+      </label>
+      <label class="field">Mode 16:9
+        <select id="s_fit_16x9">
+          <option value="fit">Fit + bar hitam</option>
+          <option value="fill">Penuh (crop)</option>
+          <option value="blur">Fit + latar blur</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="box">
+      <h2>Audio</h2>
+      <label class="chk"><input id="s_clip_audio" type="checkbox"> Pakai suara asli klip</label>
+      <label class="field">Volume klip <span class="val" id="v_clip_volume"></span>
+        <input id="s_clip_volume" type="range" min="0" max="2" step="0.05">
+      </label>
+      <label class="field">Volume backsound jeda <span class="val" id="v_backsound_volume"></span>
+        <input id="s_backsound_volume" type="range" min="0" max="2" step="0.05">
+      </label>
+      <div class="file-row">
+        <span>Backsound: <b id="bsName">bawaan</b></span>
+        <button id="btnBsTest" class="btn sm ghost" title="Dengarkan">🔊</button>
+        <label class="btn sm">Ganti<input id="bsInput" type="file" accept="audio/*" hidden></label>
+        <button id="btnBsReset" class="btn sm ghost">Bawaan</button>
+      </div>
+      <div class="file-row">
+        <span>Musik latar: <b id="musicName">tidak ada</b></span>
+        <label class="btn sm">Pilih<input id="musicInput" type="file" accept="audio/*" hidden></label>
+        <button id="btnMusicRemove" class="btn sm ghost">Hapus</button>
+      </div>
+      <label class="field">Volume musik latar <span class="val" id="v_music_volume"></span>
+        <input id="s_music_volume" type="range" min="0" max="2" step="0.05">
+      </label>
+    </div>
+  </section>
+</main>
+
+<div id="dropOverlay" class="drop-overlay" hidden><div>Lepaskan video di sini</div></div>
+<audio id="bsAudio" preload="auto"></audio>
+<audio id="musicAudio" preload="auto" loop></audio>
+<script src="/static/app.js"></script>
+</body>
+</html>

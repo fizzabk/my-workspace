@@ -1,0 +1,74 @@
+# ⚽ Football Core Editor
+
+Aplikasi editing video lokal untuk membuat video kompilasi gaya **"football core."**:
+klip skill bola diselingi **jeda layar hitam singkat dengan teks "football core."** dan backsound,
+persis seperti video referensi.
+
+Cukup masukkan video yang kamu temukan di IG atau TikTok, potong momen terbaiknya, lalu export.
+Jeda otomatis disisipkan di antara setiap klip.
+
+## Fitur
+
+- **Template jeda otomatis**: layar hitam, teks `football core.` di tengah, dan backsound jeda
+  (bawaan dari file `assets/backsound_jeda.mp3`) di antara setiap klip.
+- **Potong momen**: atur titik awal/akhir tiap klip (seret handle, tombol *Set Awal/Akhir*,
+  atau tombol `I` / `O`), maju/mundur per frame.
+- **Ambil beberapa momen dari satu video**: tombol *⧉ Ambil momen lain dari video ini*.
+- **Durasi bebas**: total durasi mengikuti jumlah dan panjang klip yang kamu masukkan.
+- **Atur urutan**: seret kartu klip, atau pakai tombol ↑ ↓.
+- **Pratinjau urutan**: putar hasil akhir (klip, jeda, glitch) langsung di browser sebelum export.
+- **Export 9:16** (1080×1920, untuk Reels/TikTok/Shorts) **dengan efek glitch** di setiap perpindahan
+  klip: RGB split, potongan bergeser, noise, dan teks bergetar merah/cyan.
+- **Export 16:9** (1920×1080, untuk YouTube) dengan jeda bersih tanpa glitch.
+- Pengaturan: teks keterangan, ukuran & posisi teks, durasi jeda, jeda di awal/akhir,
+  intensitas glitch, mode tampilan (bar hitam / crop penuh / latar blur), volume suara klip,
+  ganti backsound, dan musik latar opsional.
+- Proyek tersimpan otomatis: tutup aplikasi lalu buka lagi, pekerjaanmu masih ada.
+
+## Yang dibutuhkan
+
+1. **Python 3.9+**: https://www.python.org/downloads/
+   (Windows: centang **"Add python.exe to PATH"** saat install)
+2. **ffmpeg**
+   - Windows: `winget install Gyan.FFmpeg` (lalu buka ulang terminal), atau biarkan
+     `start-windows.bat` memasang cadangan `imageio-ffmpeg` otomatis
+   - Mac: `brew install ffmpeg`
+   - Linux: `sudo apt install ffmpeg`
+
+Tidak perlu library Python lain.
+
+## Cara menjalankan
+
+- **Windows**: klik dua kali `start-windows.bat`
+- **Mac / Linux**: jalankan `./start-mac-linux.sh`
+- Atau manual: `python server.py`
+
+Browser akan terbuka di **http://127.0.0.1:8765**. Aplikasi hanya berjalan di komputermu
+(tidak ada yang di-upload ke internet).
+
+## Alur kerja
+
+1. Download video dari IG/TikTok (pakai downloader favoritmu), lalu klik **+ Tambah Video**
+   atau seret file ke jendela aplikasi.
+2. Klik klip di daftar kiri, putar videonya, lalu tekan `I` di awal momen dan `O` di akhir momen.
+3. Atur urutan klip. Jeda "football core." otomatis muncul di antara klip.
+4. Klik **▶ Pratinjau Urutan** untuk melihat hasilnya (pilih tampilan 9:16 atau 16:9 di kanan atas).
+5. Klik **Export 9:16** dan/atau **Export 16:9**. Hasilnya ada di folder `exports/`.
+
+## Struktur folder
+
+```
+server.py          server lokal + API
+engine.py          mesin render ffmpeg (jeda, teks, glitch, mixing audio)
+static/            antarmuka editor (HTML/CSS/JS)
+assets/            font Montserrat (lisensi OFL) + backsound jeda bawaan
+data/              video yang kamu masukkan + file proyek (dibuat otomatis)
+exports/           hasil export (dibuat otomatis)
+```
+
+## Tips
+
+- Video iPhone berformat HEVC kadang tidak bisa dipratinjau di Chrome Windows, tetapi tetap bisa
+  di-export. Kalau pratinjau hitam, coba buka aplikasinya di Edge.
+- **Proyek Baru** menghapus video dari daftar, tetapi hasil export di `exports/` tetap aman.
+- Mau teks yang lain? Ganti di kolom *Teks keterangan*, misalnya `football core. ⚽`.
