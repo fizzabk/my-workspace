@@ -66,12 +66,18 @@
     gap_at_start: "bool", gap_at_end: "bool", glitch_intensity: "num", glitch_edge: "num",
     fit_9x16: "sel", fit_16x9: "sel", clip_audio: "bool", clip_volume: "num",
     backsound_volume: "num", music_volume: "num",
+    watermark_text: "text", watermark_pos: "sel", watermark_size: "num", watermark_opacity: "num",
+    quality: "sel", resolution: "sel", motion_smooth: "bool",
+    gap_style_9x16: "sel", gap_style_16x9: "sel", glitch_center_text: "text",
+    glitch_center_size: "num", glitch_show_caption: "bool",
   };
   const VAL_FMT = {
     gap_duration: (v) => v.toFixed(2) + " s", font_size: (v) => v + " px", text_y: (v) => v + " %",
     glitch_intensity: (v) => (v === 0 ? "mati" : v.toFixed(1) + "×"), glitch_edge: (v) => v.toFixed(2) + " s",
     clip_volume: (v) => Math.round(v * 100) + "%", backsound_volume: (v) => Math.round(v * 100) + "%",
     music_volume: (v) => Math.round(v * 100) + "%",
+    watermark_size: (v) => v + " px", watermark_opacity: (v) => Math.round(v * 100) + "%",
+    glitch_center_size: (v) => v + " px",
   };
 
   function bindSettings() {
@@ -85,7 +91,7 @@
       el.dataset.bound = "1";
       el.addEventListener("input", () => {
         let nv = type === "bool" ? el.checked : type === "num" ? parseFloat(el.value) : el.value;
-        if (k === "font_size" || k === "text_y") nv = Math.round(nv);
+        if (["font_size", "text_y", "watermark_size", "glitch_center_size"].includes(k)) nv = Math.round(nv);
         state.settings[k] = nv;
         showVal(k);
         applyStageLook();
@@ -109,7 +115,26 @@
     caption.style.fontSize = (S().font_size * short / 1080) + "px";
     caption.style.top = S().text_y + "%";
     const inGap = !$("gapLayer").hidden;
-    caption.classList.toggle("hide", !(inGap || S().text_on_clips) || (!sel() && !seq));
+    const inCb = !$("cbLayer").hidden;
+    caption.classList.toggle("hide", !(inGap || S().text_on_clips) || (!sel() && !seq) ||
+      (inCb && !S().glitch_show_caption));
+    if (inCb && S().glitch_show_caption) caption.style.top = "62%";
+    $("cbText").textContent = S().glitch_center_text || "";
+    $("cbText").style.fontSize = (S().glitch_center_size * short / 1080) + "px";
+    // watermark (posisi sama seperti hasil export)
+    const wm = $("wmark");
+    wm.textContent = S().watermark_text || "";
+    wm.style.fontSize = (S().watermark_size * short / 1080) + "px";
+    wm.style.opacity = S().watermark_opacity;
+    const vert = aspect === "9x16", pos = S().watermark_pos || "tr";
+    const mx = short * 0.04 + "px";
+    const top = vert ? "9%" : mx, bot = vert ? "22%" : mx;
+    wm.style.left = wm.style.right = wm.style.top = wm.style.bottom = "";
+    wm.style.transform = "";
+    if (pos === "bc") { wm.style.left = "50%"; wm.style.transform = "translateX(-50%)"; }
+    else if (pos[1] === "l") wm.style.left = mx; else wm.style.right = mx;
+    if (pos[0] === "t") wm.style.top = top; else wm.style.bottom = bot;
+    wm.style.display = (sel() || seq) && S().watermark_text ? "" : "none";
     if (!seq) {
       video.muted = !S().clip_audio;
       video.volume = clamp(S().clip_volume, 0, 1);
@@ -410,13 +435,18 @@
     seq = null;
     video.pause(); bgVideo.pause(); bsAudio.pause(); musicAudio.pause();
     $("gapLayer").hidden = true;
+    $("cbLayer").hidden = true;
     stage.classList.remove("glitch");
     $("btnSeq").textContent = "▶ Pratinjau Urutan";
     $("seqBadge").hidden = true;
     selectClip(selId);
   }
 
-  function glitchOn() { return aspect === "9x16" && S().glitch_intensity > 0; }
+  function gapStyle() {
+    const st = S()["gap_style_" + aspect] || "plain";
+    return S().glitch_intensity > 0 ? st : "plain";
+  }
+  function glitchOn() { return gapStyle() !== "plain"; }
 
   function loadClipInto(c) {
     const src = "/media/" + c.media;
@@ -433,8 +463,10 @@
     $("seqInfo").textContent = it.gap ? "jeda" : `klip ${clipNo}/${state.clips.length}`;
     if (it.gap) {
       video.pause(); bgVideo.pause();
-      $("gapLayer").hidden = false;
-      stage.classList.toggle("glitch", glitchOn());
+      const cb = gapStyle() === "colorbar";
+      $("gapLayer").hidden = cb;
+      $("cbLayer").hidden = !cb;
+      stage.classList.toggle("glitch", gapStyle() === "glitch");
       bsAudio.volume = clamp(S().backsound_volume, 0, 1);
       bsAudio.currentTime = 0;
       if (S().backsound_volume > 0) bsAudio.play().catch(() => {});
@@ -449,6 +481,7 @@
       video.muted = !S().clip_audio;
       video.volume = clamp(S().clip_volume, 0, 1);
       $("gapLayer").hidden = true;
+      $("cbLayer").hidden = true;
       stage.classList.remove("glitch");
       video.play().catch(() => {});
     }

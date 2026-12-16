@@ -55,7 +55,9 @@
         <video id="video" class="main-video" playsinline preload="auto"></video>
         <div id="gapLayer" class="gap-layer" hidden></div>
         <div id="noiseLayer" class="noise-layer"></div>
+        <div id="cbLayer" class="cb-layer" hidden><div id="cbText" class="cb-text"></div></div>
         <div id="caption" class="caption">football core.</div>
+        <div id="wmark" class="wmark"></div>
         <div id="stageEmpty" class="stage-empty">Pilih atau tambah klip</div>
         <div id="seqBadge" class="seq-badge" hidden>PRATINJAU URUTAN · <span id="seqInfo"></span></div>
       </div>
@@ -107,10 +109,10 @@
       <h2>Export</h2>
       <div class="export-btns">
         <button id="exp9" class="btn export" data-format="9x16">
-          <span class="ratio r916"></span><span><b>Export 9:16</b><small>1080×1920 · Reels/TikTok · glitch</small></span>
+          <span class="ratio r916"></span><span><b>Export 9:16</b><small>Shorts/Reels/TikTok · 60 fps</small></span>
         </button>
         <button id="exp16" class="btn export" data-format="16x9">
-          <span class="ratio r169"></span><span><b>Export 16:9</b><small>1920×1080 · YouTube</small></span>
+          <span class="ratio r169"></span><span><b>Export 16:9</b><small>Video long YouTube · 60 fps · glitch</small></span>
         </button>
       </div>
       <div id="jobs"></div>
@@ -141,8 +143,72 @@
     </div>
 
     <div class="box">
-      <h2>Glitch <small>(khusus 9:16)</small></h2>
-      <label class="field">Intensitas <span class="val" id="v_glitch_intensity"></span>
+      <h2>Kualitas Export</h2>
+      <label class="field">Kualitas encode
+        <select id="s_quality">
+          <option value="terbaik">Terbaik (paling tajam, lebih lama)</option>
+          <option value="tinggi">Tinggi (lebih cepat)</option>
+          <option value="cepat">Cepat (untuk draft)</option>
+        </select>
+      </label>
+      <label class="field">Resolusi
+        <select id="s_resolution">
+          <option value="1080">1080p (Full HD)</option>
+          <option value="1440">1440p / 2K (disarankan untuk YouTube)</option>
+          <option value="2160">2160p / 4K (paling lama)</option>
+        </select>
+      </label>
+      <label class="chk"><input id="s_motion_smooth" type="checkbox"> Gerakan halus (interpolasi 30→60 fps, lambat)</label>
+      <p class="hint">Semua export 60 fps. Tanpa interpolasi, video sumber 30 fps tetap 60 fps tapi geraknya sama seperti aslinya. YouTube memberi kualitas lebih tajam untuk upload 1440p ke atas, meskipun sumbernya 1080p.</p>
+    </div>
+
+    <div class="box">
+      <h2>Watermark</h2>
+      <label class="field">Teks watermark
+        <input id="s_watermark_text" type="text" maxlength="40">
+      </label>
+      <label class="field">Posisi
+        <select id="s_watermark_pos">
+          <option value="tr">Kanan atas</option>
+          <option value="tl">Kiri atas</option>
+          <option value="br">Kanan bawah</option>
+          <option value="bl">Kiri bawah</option>
+          <option value="bc">Tengah bawah</option>
+        </select>
+      </label>
+      <label class="field">Ukuran <span class="val" id="v_watermark_size"></span>
+        <input id="s_watermark_size" type="range" min="14" max="80" step="1">
+      </label>
+      <label class="field">Transparansi <span class="val" id="v_watermark_opacity"></span>
+        <input id="s_watermark_opacity" type="range" min="0.1" max="1" step="0.05">
+      </label>
+      <p class="hint">Watermark menempel di seluruh video, termasuk saat jeda. Di 9:16 posisinya otomatis digeser ke zona aman supaya tidak tertutup tombol Shorts/Reels.</p>
+    </div>
+
+    <div class="box">
+      <h2>Gaya Jeda &amp; Glitch</h2>
+      <label class="field">Jeda video 9:16
+        <select id="s_gap_style_9x16">
+          <option value="plain">Hitam polos “football core.” (seperti referensi)</option>
+          <option value="glitch">Hitam + glitch</option>
+          <option value="colorbar">Glitch bar warna TV</option>
+        </select>
+      </label>
+      <label class="field">Jeda video 16:9 (long)
+        <select id="s_gap_style_16x9">
+          <option value="colorbar">Glitch bar warna TV</option>
+          <option value="glitch">Hitam + glitch</option>
+          <option value="plain">Hitam polos “football core.”</option>
+        </select>
+      </label>
+      <label class="field">Teks tengah layar bar warna
+        <input id="s_glitch_center_text" type="text" maxlength="40">
+      </label>
+      <label class="field">Ukuran teks tengah <span class="val" id="v_glitch_center_size"></span>
+        <input id="s_glitch_center_size" type="range" min="40" max="260" step="2">
+      </label>
+      <label class="chk"><input id="s_glitch_show_caption" type="checkbox"> Tampilkan juga “football core.” di layar bar warna</label>
+      <label class="field">Intensitas glitch <span class="val" id="v_glitch_intensity"></span>
         <input id="s_glitch_intensity" type="range" min="0" max="2" step="0.1">
       </label>
       <label class="field">Glitch di ujung klip <span class="val" id="v_glitch_edge"></span>

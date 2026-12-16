@@ -88,7 +88,8 @@ def run_export(job_id, fmt):
             if not m:
                 continue
             clips.append({"path": os.path.join(MEDIA_DIR, m["file"]), "in": c["in"],
-                          "out": c["out"], "has_audio": m.get("has_audio", True)})
+                          "out": c["out"], "has_audio": m.get("has_audio", True),
+                          "fps": m.get("fps", 30)})
         bs = media_path(p, p["backsound"]) if p.get("backsound") else DEFAULT_BACKSOUND
         mu = media_path(p, p["music"]) if p.get("music") else None
         stamp = time.strftime("%Y%m%d-%H%M%S")

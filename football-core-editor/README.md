@@ -17,9 +17,13 @@ Jeda otomatis disisipkan di antara setiap klip.
 - **Durasi bebas**: total durasi mengikuti jumlah dan panjang klip yang kamu masukkan.
 - **Atur urutan**: seret kartu klip, atau pakai tombol ↑ ↓.
 - **Pratinjau urutan**: putar hasil akhir (klip, jeda, glitch) langsung di browser sebelum export.
-- **Export 9:16** (1080×1920, untuk Reels/TikTok/Shorts) **dengan efek glitch** di setiap perpindahan
-  klip: RGB split, potongan bergeser, noise, dan teks bergetar merah/cyan.
-- **Export 16:9** (1920×1080, untuk YouTube) dengan jeda bersih tanpa glitch.
+- **Export 9:16** (Shorts/Reels/TikTok): jeda hitam polos "football core." seperti referensi.
+- **Export 16:9** (video long YouTube): jeda berupa **glitch bar warna TV** (sinyal rusak) dengan
+  tulisan **Quicklaugh27** di tengah, plus glitch RGB di ujung klip sebelum/sesudah jeda.
+  Gaya jeda tiap format bisa diganti (polos / hitam + glitch / bar warna).
+- **Watermark** kecil `Quicklaugh27` menempel di seluruh video (posisi, ukuran, transparansi bisa diatur).
+- **Kualitas YouTube**: semua export **60 fps**, H.264 High (CRF 14, preset slow), audio AAC 320 kbps 48 kHz,
+  scaling Lanczos, opsi resolusi 1080p / 1440p / 4K, dan opsi *gerakan halus* (interpolasi 30→60 fps).
 - Pengaturan: teks keterangan, ukuran & posisi teks, durasi jeda, jeda di awal/akhir,
   intensitas glitch, mode tampilan (bar hitam / crop penuh / latar blur), volume suara klip,
   ganti backsound, dan musik latar opsional.
@@ -71,4 +75,7 @@ exports/           hasil export (dibuat otomatis)
 - Video iPhone berformat HEVC kadang tidak bisa dipratinjau di Chrome Windows, tetapi tetap bisa
   di-export. Kalau pratinjau hitam, coba buka aplikasinya di Edge.
 - **Proyek Baru** menghapus video dari daftar, tetapi hasil export di `exports/` tetap aman.
+- Untuk YouTube, pilih resolusi **1440p**: YouTube memakai kualitas streaming lebih tinggi untuk
+  video 1440p ke atas, jadi hasilnya lebih tajam walaupun sumbernya 1080p.
+- Kualitas *Terbaik* lebih lama di-render. Pakai *Cepat* untuk draft, lalu *Terbaik* untuk hasil akhir.
 - Mau teks yang lain? Ganti di kolom *Teks keterangan*, misalnya `football core. ⚽`.
