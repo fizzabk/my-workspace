@@ -74,12 +74,12 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { background: none; border: 0; padding: 4px 12px; cursor: pointer; color: var(--muted); }
 .seg button.on { background: var(--panel2); color: var(--text); font-weight: 700; }
-.stage-wrap { flex: 1; min-height: 280px; display: flex; align-items: center; justify-content: center; padding: 12px;
+.stage-wrap { flex: 1 0 auto; min-height: 280px; display: flex; align-items: center; justify-content: center; padding: 12px;
   background: repeating-conic-gradient(#12151b 0 25%, #0f1116 0 50%) 0 0/24px 24px; }
 .stage { position: relative; background: #000; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.5);
   container-type: size; }
-.stage.a9x16 { aspect-ratio: 9/16; height: min(62vh, 720px); }
-.stage.a16x9 { aspect-ratio: 16/9; width: min(100%, 900px); }
+.stage.a9x16 { aspect-ratio: 9/16; height: clamp(300px, calc(100vh - 400px), 720px); }
+.stage.a16x9 { aspect-ratio: 16/9; width: min(100%, 900px, calc((100vh - 400px) * 16 / 9)); }
 .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .stage.fit-fill .main-video { object-fit: cover; }
 .stage .bg-video { display: none; object-fit: cover; filter: blur(18px) brightness(.85); transform: scale(1.1); }
