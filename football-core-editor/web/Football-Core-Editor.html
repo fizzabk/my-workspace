@@ -575,7 +575,7 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
         </button>
       </div>
       <div class="loop-box" id="loopBox">
-        <label class="chk"><input id="s_loop_end" type="checkbox"> <span><b>🔁 Loop mulus Shorts</b><small>Klip terakhir dibelah: video dibuka dengan sisa klip terakhir dan ditutup dengan awalnya, jadi saat Shorts berputar ulang sambungannya mulus. Khusus 9:16.</small></span></label>
+        <label class="chk"><input id="s_loop_end" type="checkbox"> <span><b>🔁 Loop mulus Shorts</b><small>Awal klip pertama dipindah ke akhir video, langsung setelah klip terakhir tanpa jeda. Saat Shorts berputar ulang, klip pertama berlanjut mulus. Khusus 9:16.</small></span></label>
         <label class="field loop-sec" id="loopSecRow">Panjang potongan penutup
           <select id="s_loop_seconds">
             <option value="1">1 detik</option>
@@ -1925,22 +1925,17 @@ window.FC = (() => {
   });
 
   // ------------------------------------------------------------ pemutar urutan (pratinjau & export)
-  // Loop mulus Shorts (9:16 saja): klip TERAKHIR dibelah. Video dibuka dengan sisa klip terakhir
-  // dan ditutup dengan awalnya, jadi saat diputar ulang akhir video menyambung ke awal tanpa putus.
+  // Loop mulus Shorts (9:16 saja): beberapa detik awal klip PERTAMA dipindah ke paling akhir,
+  // langsung setelah klip terakhir tanpa jeda. Saat diputar ulang, klip pertama berlanjut mulus.
   function loopFor(fmt) {
     if (fmt !== "9x16" || !S().loop_end || !state.clips.length) return 0;
-    const c = state.clips[state.clips.length - 1], L = S().loop_seconds * speedOf(c); // detik video sumber
+    const c = state.clips[0], L = S().loop_seconds * speedOf(c); // detik video sumber
     return c.out - c.in >= L + 0.5 ? L : 0;
   }
   const seg = (c, a, b) => ({ ...c, in: a, out: b, _src: c }); // potongan dari klip c
   function buildSeq(fmt) {
     const items = [], n = state.clips.length, L = loopFor(fmt);
-    let order = state.clips.map((c, i) => ({ clip: c, i }));
-    if (L) {
-      const last = state.clips[n - 1];
-      order = [{ clip: seg(last, last.in + L, last.out), i: n - 1 }, ...order.slice(0, n - 1),
-        { clip: seg(last, last.in, last.in + L), i: n - 1, loopTail: true }];
-    }
+    const order = state.clips.map((c, i) => ({ clip: i === 0 && L ? seg(c, c.in + L, c.out) : c, i }));
     const gd = isRank() ? S().rk_gap_duration : S().gap_duration;
     const atStart = !L && !isRank() && S().gap_at_start;
     const atEnd = !L && (isRank() ? S().rk_gap_at_end : S().gap_at_end);
@@ -1949,7 +1944,8 @@ window.FC = (() => {
       if (k > 0 && gd > 0) items.push({ gap: true, i: order[k - 1].i, dur: gd });
       items.push(o);
     });
-    if (atEnd && gd > 0) items.push({ gap: true, i: order[order.length - 1].i, dur: gd });
+    if (L) { const c = state.clips[0]; items.push({ clip: seg(c, c.in, c.in + L), i: 0, loopTail: true }); } // tanpa jeda
+    else if (atEnd && gd > 0) items.push({ gap: true, i: order[n - 1].i, dur: gd });
     return items;
   }
 
@@ -2290,15 +2286,15 @@ window.FC = (() => {
 
   // ------------------------------------------------------------ loop mulus Shorts
   function updateLoopUI() {
-    const on = !!S().loop_end, c = state.clips[state.clips.length - 1];
+    const on = !!S().loop_end, c = state.clips[0];
     $("loopBox").classList.toggle("on", on);
     $("loopSecRow").hidden = !on;
     let msg = "";
     if (on && c) {
       const need = S().loop_seconds * speedOf(c) + 0.5;
       msg = c.out - c.in >= need
-        ? `Klip terakhir dibelah: video dibuka dengan sisanya dan ditutup dengan ${String(S().loop_seconds).replace(".", ",")} detik awalnya. Hanya untuk export 9:16.`
-        : `⚠ Klip terakhir terlalu pendek (butuh minimal ${need.toFixed(1)} detik), jadi loop tidak dipakai.`;
+        ? `${String(S().loop_seconds).replace(".", ",")} detik awal klip pertama dipindah ke akhir, langsung setelah klip terakhir tanpa jeda. Hanya untuk export 9:16.`
+        : `⚠ Klip pertama terlalu pendek (butuh minimal ${need.toFixed(1)} detik), jadi loop tidak dipakai.`;
     } else if (on) msg = "Tambahkan video dulu.";
     $("loopInfo").textContent = msg;
     $("loopInfo").classList.toggle("warn-txt", msg.startsWith("⚠"));
