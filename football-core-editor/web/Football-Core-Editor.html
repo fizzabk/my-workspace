@@ -404,6 +404,20 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
 .warn-txt { color: var(--yellow); }
 .btn.fx-open { border-color: #6b5a1f; color: var(--yellow); }
 
+/* ---------- kuas blur */
+.brush-card { border-bottom: 1px dashed var(--line2); padding-bottom: 10px; }
+.btn.brush-on { width: 100%; margin: 10px 0 8px; min-height: 42px; border-color: #7a3a46; color: #ffb3bb; }
+.btn.brush-on.active { background: #3b1d22; border-color: var(--red); color: #fff; }
+.brush-mode { width: 100%; }
+.brush-mode button { flex: 1; padding: 7px 10px; }
+.stage.painting { cursor: none; touch-action: none; box-shadow: 0 0 0 3px var(--red), 0 18px 50px rgba(0,0,0,.6); }
+.brush-cursor { position: absolute; border: 2px solid #fff; border-radius: 50%; pointer-events: none; z-index: 9;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.4); transform: translate(-50%, -50%); }
+.brush-cursor.erase { border-style: dashed; border-color: #ffd23f; }
+.paint-badge { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10; background: rgba(0,0,0,.8);
+  color: #fff; font-size: 12px; font-weight: 700; padding: 6px 8px 6px 12px; border-radius: 99px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+.paint-badge button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 99px; padding: 4px 12px; font-weight: 800; cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -466,6 +480,8 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
     <div class="stage-wrap">
       <div id="stage" class="stage a9x16">
         <canvas id="stageCanvas" class="stage-canvas"></canvas>
+        <div id="brushCursor" class="brush-cursor" hidden></div>
+        <div id="paintBadge" class="paint-badge" hidden>🖌 Mode kuas: sapukan ke tulisan · <button id="paintDone" type="button">Selesai</button></div>
         <div id="stageEmpty" class="stage-empty">
           <div>
             <p class="se-title">Mulai dari sini</p>
@@ -523,6 +539,7 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
         <button id="btnPlayRange" class="btn sm">▶ Putar potongan</button>
         <button id="btnFull" class="btn sm ghost">Pakai video penuh</button>
         <button id="btnOpenFx" class="btn sm fx-open">🎬 Zoom &amp; efek</button>
+        <button id="btnBrush" class="btn sm fx-open">🖌 Kuas blur teks</button>
         <button id="btnSplitMoment" class="btn sm ghost" title="Buat klip baru dari video yang sama">+ Ambil momen lain dari video ini</button>
         <details class="keys-pop">
           <summary>Pintasan</summary>
@@ -642,7 +659,33 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
       <!-- EFEK KLIP -->
       <div class="tab" data-tab="efek" hidden>
       <div class="fx-card" id="fxCard">
-        <div class="fx-head"><b>🎬 Efek untuk klip yang dipilih</b><small id="fxSummary" class="muted"></small></div>
+        <div class="brush-card" id="brushCard">
+          <div class="fx-head"><b>🖌 Kuas blur teks</b><small id="brushSummary" class="muted"></small></div>
+          <p class="hint" style="margin-top:2px">Sapukan kuas di layar pratinjau ke tulisan yang mau disamarkan, misalnya caption TikTok atau username. Area yang sama diburamkan sepanjang klip.</p>
+          <button id="brushToggle" class="btn brush-on" type="button">🖌 Mulai mengecat</button>
+          <div class="seg brush-mode" id="brushMode">
+            <button data-m="paint" class="on" type="button">Kuas</button>
+            <button data-m="erase" type="button">Penghapus</button>
+          </div>
+          <label class="field">Ukuran kuas <span class="val" id="brushSizeVal"></span>
+            <input id="brushSize" type="range" min="2" max="30" step="1" value="8">
+          </label>
+          <label class="field">Kekuatan blur <span class="val" id="brushStrVal"></span>
+            <input id="brushStr" type="range" min="1" max="3" step="0.25">
+          </label>
+          <label class="field">Gaya
+            <select id="brushStyle">
+              <option value="blur">Blur halus</option>
+              <option value="pixel">Pixel / sensor kotak-kotak</option>
+            </select>
+          </label>
+          <div class="fx-acts">
+            <button id="brushUndo" class="btn sm ghost" type="button">↶ Urungkan</button>
+            <button id="brushClear" class="btn sm ghost" type="button">Hapus semua</button>
+            <button id="brushSame" class="btn sm" type="button">Salin ke klip lain dari video yang sama</button>
+          </div>
+        </div>
+        <div class="fx-head" style="margin-top:14px"><b>🎬 Zoom, kecepatan &amp; warna</b><small id="fxSummary" class="muted"></small></div>
         <div class="fx-grid">
           <label class="field">Zoom <span class="val" id="fxZoomVal"></span>
             <input id="fxZoom" type="range" min="1" max="3" step="0.05">
@@ -1050,14 +1093,14 @@ window.FC = (() => {
       if (fx.flip) { ctx.translate(nx + nw / 2, 0); ctx.scale(-1, 1); ctx.drawImage(v, -nw / 2, ny, nw, nh); }
       else ctx.drawImage(v, nx, ny, nw, nh);
       ctx.restore();
+      return { x: nx, y: ny, w: nw, h: nh, flip: !!fx.flip };
     };
     const [vw, vh] = srcSize(v);
     const cover = Math.max(W / vw, H / vh), contain = Math.min(W / vw, H / vh);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     if (mode === "fill") {
       const w = vw * cover, h = vh * cover;
-      put((W - w) / 2, (H - h) / 2, w, h);
-      return;
+      return put((W - w) / 2, (H - h) / 2, w, h);
     }
     if (mode === "blur") {
       const bw = Math.round(W / 10), bh = Math.round(H / 10);
@@ -1070,7 +1113,47 @@ window.FC = (() => {
       ctx.drawImage(blurCv, 0, 0, W, H);
     }
     const w = vw * contain, h = vh * contain;
-    put((W - w) / 2, (H - h) / 2, w, h);
+    return put((W - w) / 2, (H - h) / 2, w, h);
+  }
+
+  // ---------------------------------------------------------- kuas blur (sensor teks)
+  /* b: { mask: canvas (koordinat video, putih = area blur), strength 1..3, style 'blur'|'pixel', tint } */
+  function applyBlurMask(ctx, W, H, rect, b) {
+    if (!rect || !b || !b.mask) return;
+    const k = b.strength || 2;
+    // 1) versi buram / pixel dari seluruh bingkai
+    // blur: diperkecil lalu diperbesar halus; pixel: ~36 kotak di sisi pendek pada kekuatan 2, berapa pun resolusinya
+    const sw = b.style === "pixel" ? Math.max(4, Math.round((72 / k) * (W / Math.min(W, H))))
+      : Math.max(2, Math.round(W / (6 + 3 * k)));
+    const sh = Math.max(2, Math.round(sw * H / W));
+    const sm = cv("bsm", sw, sh), sx = sm.getContext("2d");
+    sx.imageSmoothingEnabled = true;
+    sx.filter = b.style === "pixel" ? "none" : `blur(${(1.2 * k).toFixed(1)}px)`;
+    sx.drawImage(ctx.canvas, 0, 0, sw, sh);
+    sx.filter = "none";
+    // 2) masker di posisi video
+    const hw = Math.round(W / 2), hh = Math.round(H / 2);
+    const out = cv("bout", hw, hh), ox = out.getContext("2d");
+    ox.globalCompositeOperation = "source-over";
+    ox.clearRect(0, 0, hw, hh);
+    ox.save();
+    ox.filter = `blur(${Math.max(1, hw / 300).toFixed(1)}px)`; // tepi lembut
+    if (rect.flip) { ox.translate((rect.x + rect.w / 2) / 2, 0); ox.scale(-1, 1); ox.drawImage(b.mask, -rect.w / 4, rect.y / 2, rect.w / 2, rect.h / 2); }
+    else ox.drawImage(b.mask, rect.x / 2, rect.y / 2, rect.w / 2, rect.h / 2);
+    ox.restore();
+    ox.globalCompositeOperation = "source-in";
+    ox.imageSmoothingEnabled = b.style !== "pixel";
+    ox.drawImage(sm, 0, 0, hw, hh);
+    ox.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.imageSmoothingEnabled = b.style !== "pixel";
+    ctx.drawImage(out, 0, 0, W, H);
+    if (b.tint) { // tanda area saat mengecat (hanya di editor)
+      ctx.globalAlpha = 0.28;
+      ox.globalCompositeOperation = "source-in"; ox.fillStyle = "#ff2b3d"; ox.fillRect(0, 0, hw, hh); ox.globalCompositeOperation = "source-over";
+      ctx.drawImage(out, 0, 0, W, H);
+    }
+    ctx.restore();
   }
 
   // ---------------------------------------------------------- teks
@@ -1264,7 +1347,11 @@ window.FC = (() => {
   function compose(ctx, W, H, o) {
     const S = o.S, f = o.f | 0;
     ctx.save();
-    if (o.mode === "clip") drawFit(ctx, W, H, o.video, o.fit, o.fx);
+    if (o.mode === "clip") {
+      const rect = drawFit(ctx, W, H, o.video, o.fit, o.fx);
+      if (o.onRect) o.onRect(rect);
+      if (o.blur) applyBlurMask(ctx, W, H, rect, o.blur);
+    }
     else if (o.mode === "gap" && o.gapStyle === "colorbar") colorbar(ctx, W, H, S, f, o.vertical);
     else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
 
@@ -1318,6 +1405,7 @@ window.FC = (() => {
   if (IS_PHONE && !localStorage.getItem(STORE)) { DEFAULTS.quality = "tinggi"; DEFAULTS.resolution = "1080"; }
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
+  let paintMode = false, lastRect = null, brushErase = false, painting = null; // kuas blur
   const results = [];
 
   const vA = $("vA"), vB = $("vB"), stage = $("stage"), sc = $("stageCanvas");
@@ -1523,6 +1611,7 @@ window.FC = (() => {
     FC.compose(ctx, sc.width, sc.height, {
       tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
       gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo, fx: c ? renderFx(c, video.currentTime) : null,
+      blur: c ? blurOpt(c, paintMode) : null, onRect: (r) => { lastRect = r; },
       textOnClips: textOnClipsFor(aspect),
       rank: { clips: state.clips, index: Math.max(0, state.clips.indexOf(c)) },
     });
@@ -1565,6 +1654,7 @@ window.FC = (() => {
     const f = fxOf(c), tags = [];
     if (f.speed !== 1) tags.push(f.speed + "×");
     if (f.zoom > 1) tags.push("zoom");
+    if (c.blur && c.blur.strokes.length) tags.push("blur");
     return `${fmt(c.in)} → ${fmt(c.out)} · <b>${lenOf(c).toFixed(1)}s</b>${tags.length ? ` <span class="fx-tag">${tags.join(" · ")}</span>` : ""}`;
   }
   function renderClips() {
@@ -1690,7 +1780,7 @@ window.FC = (() => {
     document.querySelectorAll(".clip").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
     $("trimUI").classList.toggle("disabled", !c);
     $("stageEmpty").hidden = !!c;
-    updateClipText(); updateFxUI();
+    updateClipText(); updateFxUI(); updateBrushUI();
     if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Editor"; return; }
     const idx = state.clips.indexOf(c);
     $("editorTitle").textContent = isRank() ? `Klip #${rankOf(idx)} · ${mediaOf(c)?.name || ""}` : `Klip ${idx + 1} · ${mediaOf(c)?.name || ""}`;
@@ -1990,6 +2080,7 @@ window.FC = (() => {
       tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
       vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
       fx: it.gap ? null : renderFx(it.clip, t), textOnClips: textOnClipsFor(s.fmt),
+      blur: it.gap ? null : blurOpt(it.clip, false),
       rank: { clips: state.clips, index: it.i },
     });
     if (s.record && frameNo % 3 === 0) {
@@ -2010,6 +2101,7 @@ window.FC = (() => {
   $("btnSeq").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
   async function startPreview() {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    if (paintMode) setPaint(false);
     audio(); unlockVideos();
     setPreviewLabels(true);
     video.pause();
@@ -2077,6 +2169,7 @@ window.FC = (() => {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
     if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return; }
     if (seq) stopSequence();
+    if (paintMode) setPaint(false);
     audio(); unlockVideos();
     await new Promise((r) => setTimeout(r, 50));
     video.pause();
@@ -2202,10 +2295,10 @@ window.FC = (() => {
   $("fxCenter").onclick = () => { const c = sel(); if (!c) return; c.fx = { ...fxOf(c), px: 0.5, py: 0.5 }; markDirty(); showFocusDot(c); };
   // ketuk layar pratinjau = pilih titik fokus zoom
   let focusTap = null;
-  stage.addEventListener("pointerdown", (e) => { if (!seq && sel()) focusTap = [e.clientX, e.clientY]; });
+  stage.addEventListener("pointerdown", (e) => { if (!seq && sel() && !paintMode && !e.target.closest(".paint-badge")) focusTap = [e.clientX, e.clientY]; });
   stage.addEventListener("pointerup", (e) => {
     const c = sel();
-    if (!focusTap || seq || !c) return;
+    if (!focusTap || seq || !c || paintMode) return;
     const moved = Math.hypot(e.clientX - focusTap[0], e.clientY - focusTap[1]);
     focusTap = null;
     if (moved > 8) return;
@@ -2221,6 +2314,131 @@ window.FC = (() => {
     d.style.left = f.px * 100 + "%"; d.style.top = f.py * 100 + "%"; d.hidden = false;
     clearTimeout(d._t); d._t = setTimeout(() => (d.hidden = true), 1200);
   }
+
+  // ------------------------------------------------------------ kuas blur teks
+  const BLUR_DEF = { strokes: [], strength: 2, style: "blur" };
+  const blurOf = (c) => { if (!c.blur) c.blur = { ...BLUR_DEF, strokes: [] }; return c.blur; };
+  const masks = new WeakMap(); // klip -> {ver, canvas}
+  function maskFor(c) {
+    const b = c.blur;
+    if (!b || !b.strokes.length) return null;
+    const m = mediaOf(c) || {};
+    let cache = masks.get(c);
+    if (cache && cache.ver === b.ver) return cache.canvas;
+    const mw = 640, mh = Math.max(2, Math.round(640 * (m.h || 16) / (m.w || 9)));
+    const cvs = (cache && cache.canvas) || document.createElement("canvas");
+    cvs.width = mw; cvs.height = mh;
+    const x = cvs.getContext("2d");
+    x.clearRect(0, 0, mw, mh);
+    x.lineCap = "round"; x.lineJoin = "round";
+    for (const st of b.strokes) {
+      x.globalCompositeOperation = st.erase ? "destination-out" : "source-over";
+      x.strokeStyle = x.fillStyle = "#fff";
+      const r = st.r * mw;
+      if (st.pts.length === 1) { x.beginPath(); x.arc(st.pts[0][0] * mw, st.pts[0][1] * mh, r, 0, 7); x.fill(); continue; }
+      x.lineWidth = r * 2;
+      x.beginPath(); x.moveTo(st.pts[0][0] * mw, st.pts[0][1] * mh);
+      for (const [u, v] of st.pts.slice(1)) x.lineTo(u * mw, v * mh);
+      x.stroke();
+    }
+    x.globalCompositeOperation = "source-over";
+    masks.set(c, { ver: b.ver, canvas: cvs });
+    return cvs;
+  }
+  function blurOpt(c, tint) {
+    const mask = maskFor(c);
+    if (!mask) return null;
+    return { mask, strength: c.blur.strength, style: c.blur.style, tint };
+  }
+  const bump = (c) => { blurOf(c).ver = (c.blur.ver || 0) + 1; markDirty(); };
+  function updateBrushUI() {
+    const c = sel();
+    $("brushCard").classList.toggle("disabled", !c);
+    const b = c ? blurOf(c) : BLUR_DEF;
+    $("brushStr").value = b.strength; $("brushStyle").value = b.style;
+    $("brushStrVal").textContent = { 1: "lembut", 1.25: "lembut", 1.5: "sedang", 1.75: "sedang", 2: "kuat", 2.25: "kuat", 2.5: "sangat kuat", 2.75: "sangat kuat", 3: "maksimal" }[b.strength] || b.strength;
+    $("brushSizeVal").textContent = $("brushSize").value + "%";
+    $("brushSummary").textContent = !c ? "pilih klip dulu" : b.strokes.length ? `${b.strokes.length} sapuan` : "belum ada area blur";
+    $("brushUndo").disabled = !c || !b.strokes.length; $("brushClear").disabled = !c || !b.strokes.length;
+  }
+  function setPaint(on) {
+    if (on && !sel()) { toast("Pilih klip dulu", "warn"); return; }
+    if (on && seq) stopSequence();
+    paintMode = on;
+    if (on) video.pause();
+    stage.classList.toggle("painting", on);
+    $("paintBadge").hidden = !on;
+    $("brushCursor").hidden = true;
+    for (const id of ["brushToggle", "btnBrush"]) {
+      $(id).classList.toggle("active", on);
+      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Kuas blur teks" : "🖌 Mulai mengecat";
+    }
+    if (on) { $("tabs").querySelector('[data-tab="efek"]').click(); toast("Sapukan kuas ke tulisan di layar pratinjau"); }
+    markDirty();
+  }
+  $("brushToggle").onclick = () => setPaint(!paintMode);
+  $("btnBrush").onclick = () => setPaint(!paintMode);
+  $("paintDone").onclick = (e) => { e.stopPropagation(); setPaint(false); };
+  $("brushMode").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-m]"); if (!b) return;
+    brushErase = b.dataset.m === "erase";
+    for (const x of $("brushMode").children) x.classList.toggle("on", x === b);
+    $("brushCursor").classList.toggle("erase", brushErase);
+  });
+  $("brushSize").addEventListener("input", updateBrushUI);
+  $("brushStr").addEventListener("input", (e) => { const c = sel(); if (!c) return; blurOf(c).strength = parseFloat(e.target.value); bump(c); updateBrushUI(); });
+  $("brushStyle").addEventListener("input", (e) => { const c = sel(); if (!c) return; blurOf(c).style = e.target.value; bump(c); });
+  $("brushUndo").onclick = () => { const c = sel(); if (!c || !c.blur) return; c.blur.strokes.pop(); bump(c); updateBrushUI(); refreshCard(); };
+  $("brushClear").onclick = () => { const c = sel(); if (!c || !c.blur) return; c.blur.strokes = []; bump(c); updateBrushUI(); refreshCard(); toast("Area blur dihapus"); };
+  $("brushSame").onclick = () => {
+    const c = sel(); if (!c) return;
+    const b = blurOf(c);
+    let n = 0;
+    for (const x of state.clips) if (x !== c && x.media === c.media) { x.blur = JSON.parse(JSON.stringify(b)); bump(x); n++; }
+    renderClips();
+    toast(n ? `Area blur disalin ke ${n} klip lain` : "Tidak ada klip lain dari video yang sama", n ? "ok" : "warn");
+  };
+  // koordinat layar -> koordinat video (0..1)
+  function toVideo(e) {
+    if (!lastRect) return null;
+    const r = sc.getBoundingClientRect();
+    const cx = (e.clientX - r.left) * (sc.width / r.width), cy = (e.clientY - r.top) * (sc.height / r.height);
+    let u = (cx - lastRect.x) / lastRect.w;
+    const v = (cy - lastRect.y) / lastRect.h;
+    if (lastRect.flip) u = 1 - u;
+    return [clamp(u, -0.05, 1.05), clamp(v, -0.05, 1.05)];
+  }
+  function moveCursor(e) {
+    const cur = $("brushCursor");
+    if (!paintMode || !lastRect) { cur.hidden = true; return; }
+    const r = stage.getBoundingClientRect();
+    const d = (parseFloat($("brushSize").value) / 100) * 2 * lastRect.w * (r.width / sc.width);
+    cur.hidden = false;
+    cur.style.width = cur.style.height = d + "px";
+    cur.style.left = e.clientX - r.left + "px"; cur.style.top = e.clientY - r.top + "px";
+  }
+  stage.addEventListener("pointerdown", (e) => {
+    if (!paintMode || seq || e.target.closest(".paint-badge")) return;
+    const c = sel(), p = toVideo(e);
+    if (!c || !p) return;
+    e.preventDefault();
+    stage.setPointerCapture(e.pointerId);
+    painting = { erase: brushErase, r: parseFloat($("brushSize").value) / 100, pts: [p] };
+    blurOf(c).strokes.push(painting); bump(c); moveCursor(e);
+  });
+  stage.addEventListener("pointermove", (e) => {
+    moveCursor(e);
+    if (!painting) return;
+    const c = sel(), p = toVideo(e);
+    if (!c || !p) return;
+    const last = painting.pts[painting.pts.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.004) return;
+    painting.pts.push(p); bump(c);
+  });
+  const endPaint = () => { if (painting) { painting = null; updateBrushUI(); refreshCard(); } };
+  stage.addEventListener("pointerup", endPaint);
+  stage.addEventListener("pointercancel", endPaint);
+  stage.addEventListener("pointerleave", () => { if (!painting) $("brushCursor").hidden = true; });
 
   // ------------------------------------------------------------ pratinjau layar penuh
   let fsFmt = "9x16", fsIdle = null;
@@ -2245,6 +2463,7 @@ window.FC = (() => {
   async function openFs(f) {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
     fsFmt = isRank() ? "9x16" : (f || aspect);
+    if (paintMode) setPaint(false);
     if (seq) stopSequence();
     audio(); unlockVideos();
     fsView.hidden = false;
@@ -2301,7 +2520,7 @@ window.FC = (() => {
         c.width = w; c.height = Math.max(1, h);
         let thumb = "";
         try { c.getContext("2d").drawImage(v, 0, 0, w, h); thumb = c.toDataURL("image/jpeg", 0.7); } catch (_) {}
-        resolve({ thumb, duration: v.duration || 0, ok: !!v.videoWidth });
+        resolve({ thumb, duration: v.duration || 0, ok: !!v.videoWidth, w: v.videoWidth, h: v.videoHeight });
       };
     });
   }
@@ -2322,7 +2541,7 @@ window.FC = (() => {
         continue;
       }
       const id = uid();
-      state.media[id] = { id, name: f.name, url, duration: info.duration, thumb: info.thumb };
+      state.media[id] = { id, name: f.name, url, duration: info.duration, thumb: info.thumb, w: info.w, h: info.h };
       const clip = { id: uid(), media: id, in: 0, out: snap(info.duration), label: "", note: "" };
       state.clips.push(clip);
       last = clip.id; ok++;

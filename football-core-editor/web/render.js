@@ -22,14 +22,14 @@ window.FC = (() => {
       if (fx.flip) { ctx.translate(nx + nw / 2, 0); ctx.scale(-1, 1); ctx.drawImage(v, -nw / 2, ny, nw, nh); }
       else ctx.drawImage(v, nx, ny, nw, nh);
       ctx.restore();
+      return { x: nx, y: ny, w: nw, h: nh, flip: !!fx.flip };
     };
     const [vw, vh] = srcSize(v);
     const cover = Math.max(W / vw, H / vh), contain = Math.min(W / vw, H / vh);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     if (mode === "fill") {
       const w = vw * cover, h = vh * cover;
-      put((W - w) / 2, (H - h) / 2, w, h);
-      return;
+      return put((W - w) / 2, (H - h) / 2, w, h);
     }
     if (mode === "blur") {
       const bw = Math.round(W / 10), bh = Math.round(H / 10);
@@ -42,7 +42,47 @@ window.FC = (() => {
       ctx.drawImage(blurCv, 0, 0, W, H);
     }
     const w = vw * contain, h = vh * contain;
-    put((W - w) / 2, (H - h) / 2, w, h);
+    return put((W - w) / 2, (H - h) / 2, w, h);
+  }
+
+  // ---------------------------------------------------------- kuas blur (sensor teks)
+  /* b: { mask: canvas (koordinat video, putih = area blur), strength 1..3, style 'blur'|'pixel', tint } */
+  function applyBlurMask(ctx, W, H, rect, b) {
+    if (!rect || !b || !b.mask) return;
+    const k = b.strength || 2;
+    // 1) versi buram / pixel dari seluruh bingkai
+    // blur: diperkecil lalu diperbesar halus; pixel: ~36 kotak di sisi pendek pada kekuatan 2, berapa pun resolusinya
+    const sw = b.style === "pixel" ? Math.max(4, Math.round((72 / k) * (W / Math.min(W, H))))
+      : Math.max(2, Math.round(W / (6 + 3 * k)));
+    const sh = Math.max(2, Math.round(sw * H / W));
+    const sm = cv("bsm", sw, sh), sx = sm.getContext("2d");
+    sx.imageSmoothingEnabled = true;
+    sx.filter = b.style === "pixel" ? "none" : `blur(${(1.2 * k).toFixed(1)}px)`;
+    sx.drawImage(ctx.canvas, 0, 0, sw, sh);
+    sx.filter = "none";
+    // 2) masker di posisi video
+    const hw = Math.round(W / 2), hh = Math.round(H / 2);
+    const out = cv("bout", hw, hh), ox = out.getContext("2d");
+    ox.globalCompositeOperation = "source-over";
+    ox.clearRect(0, 0, hw, hh);
+    ox.save();
+    ox.filter = `blur(${Math.max(1, hw / 300).toFixed(1)}px)`; // tepi lembut
+    if (rect.flip) { ox.translate((rect.x + rect.w / 2) / 2, 0); ox.scale(-1, 1); ox.drawImage(b.mask, -rect.w / 4, rect.y / 2, rect.w / 2, rect.h / 2); }
+    else ox.drawImage(b.mask, rect.x / 2, rect.y / 2, rect.w / 2, rect.h / 2);
+    ox.restore();
+    ox.globalCompositeOperation = "source-in";
+    ox.imageSmoothingEnabled = b.style !== "pixel";
+    ox.drawImage(sm, 0, 0, hw, hh);
+    ox.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.imageSmoothingEnabled = b.style !== "pixel";
+    ctx.drawImage(out, 0, 0, W, H);
+    if (b.tint) { // tanda area saat mengecat (hanya di editor)
+      ctx.globalAlpha = 0.28;
+      ox.globalCompositeOperation = "source-in"; ox.fillStyle = "#ff2b3d"; ox.fillRect(0, 0, hw, hh); ox.globalCompositeOperation = "source-over";
+      ctx.drawImage(out, 0, 0, W, H);
+    }
+    ctx.restore();
   }
 
   // ---------------------------------------------------------- teks
@@ -236,7 +276,11 @@ window.FC = (() => {
   function compose(ctx, W, H, o) {
     const S = o.S, f = o.f | 0;
     ctx.save();
-    if (o.mode === "clip") drawFit(ctx, W, H, o.video, o.fit, o.fx);
+    if (o.mode === "clip") {
+      const rect = drawFit(ctx, W, H, o.video, o.fit, o.fx);
+      if (o.onRect) o.onRect(rect);
+      if (o.blur) applyBlurMask(ctx, W, H, rect, o.blur);
+    }
     else if (o.mode === "gap" && o.gapStyle === "colorbar") colorbar(ctx, W, H, S, f, o.vertical);
     else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
 

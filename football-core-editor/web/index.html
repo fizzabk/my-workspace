@@ -71,6 +71,8 @@
     <div class="stage-wrap">
       <div id="stage" class="stage a9x16">
         <canvas id="stageCanvas" class="stage-canvas"></canvas>
+        <div id="brushCursor" class="brush-cursor" hidden></div>
+        <div id="paintBadge" class="paint-badge" hidden>🖌 Mode kuas: sapukan ke tulisan · <button id="paintDone" type="button">Selesai</button></div>
         <div id="stageEmpty" class="stage-empty">
           <div>
             <p class="se-title">Mulai dari sini</p>
@@ -128,6 +130,7 @@
         <button id="btnPlayRange" class="btn sm">▶ Putar potongan</button>
         <button id="btnFull" class="btn sm ghost">Pakai video penuh</button>
         <button id="btnOpenFx" class="btn sm fx-open">🎬 Zoom &amp; efek</button>
+        <button id="btnBrush" class="btn sm fx-open">🖌 Kuas blur teks</button>
         <button id="btnSplitMoment" class="btn sm ghost" title="Buat klip baru dari video yang sama">+ Ambil momen lain dari video ini</button>
         <details class="keys-pop">
           <summary>Pintasan</summary>
@@ -247,7 +250,33 @@
       <!-- EFEK KLIP -->
       <div class="tab" data-tab="efek" hidden>
       <div class="fx-card" id="fxCard">
-        <div class="fx-head"><b>🎬 Efek untuk klip yang dipilih</b><small id="fxSummary" class="muted"></small></div>
+        <div class="brush-card" id="brushCard">
+          <div class="fx-head"><b>🖌 Kuas blur teks</b><small id="brushSummary" class="muted"></small></div>
+          <p class="hint" style="margin-top:2px">Sapukan kuas di layar pratinjau ke tulisan yang mau disamarkan, misalnya caption TikTok atau username. Area yang sama diburamkan sepanjang klip.</p>
+          <button id="brushToggle" class="btn brush-on" type="button">🖌 Mulai mengecat</button>
+          <div class="seg brush-mode" id="brushMode">
+            <button data-m="paint" class="on" type="button">Kuas</button>
+            <button data-m="erase" type="button">Penghapus</button>
+          </div>
+          <label class="field">Ukuran kuas <span class="val" id="brushSizeVal"></span>
+            <input id="brushSize" type="range" min="2" max="30" step="1" value="8">
+          </label>
+          <label class="field">Kekuatan blur <span class="val" id="brushStrVal"></span>
+            <input id="brushStr" type="range" min="1" max="3" step="0.25">
+          </label>
+          <label class="field">Gaya
+            <select id="brushStyle">
+              <option value="blur">Blur halus</option>
+              <option value="pixel">Pixel / sensor kotak-kotak</option>
+            </select>
+          </label>
+          <div class="fx-acts">
+            <button id="brushUndo" class="btn sm ghost" type="button">↶ Urungkan</button>
+            <button id="brushClear" class="btn sm ghost" type="button">Hapus semua</button>
+            <button id="brushSame" class="btn sm" type="button">Salin ke klip lain dari video yang sama</button>
+          </div>
+        </div>
+        <div class="fx-head" style="margin-top:14px"><b>🎬 Zoom, kecepatan &amp; warna</b><small id="fxSummary" class="muted"></small></div>
         <div class="fx-grid">
           <label class="field">Zoom <span class="val" id="fxZoomVal"></span>
             <input id="fxZoom" type="range" min="1" max="3" step="0.05">
