@@ -528,31 +528,31 @@
   });
 
   // ------------------------------------------------------------ pemutar urutan (pratinjau & export)
-  // Loop mulus Shorts: berlaku untuk 9:16 saja dan hanya bila klip pertama cukup panjang
+  // Loop mulus Shorts (9:16 saja): klip TERAKHIR dibelah. Video dibuka dengan sisa klip terakhir
+  // dan ditutup dengan awalnya, jadi saat diputar ulang akhir video menyambung ke awal tanpa putus.
   function loopFor(fmt) {
     if (fmt !== "9x16" || !S().loop_end || !state.clips.length) return 0;
-    const c = state.clips[0], L = S().loop_seconds * speedOf(c); // detik video sumber
+    const c = state.clips[state.clips.length - 1], L = S().loop_seconds * speedOf(c); // detik video sumber
     return c.out - c.in >= L + 0.5 ? L : 0;
   }
   const seg = (c, a, b) => ({ ...c, in: a, out: b, _src: c }); // potongan dari klip c
   function buildSeq(fmt) {
     const items = [], n = state.clips.length, L = loopFor(fmt);
-    const first = (c, i) => (i === 0 && L ? seg(c, c.in + L, c.out) : c);
-    const tail = L ? seg(state.clips[0], state.clips[0].in, state.clips[0].in + L) : null;
-    if (isRank()) {
-      const gd = S().rk_gap_duration;
-      state.clips.forEach((c, i) => {
-        items.push({ clip: first(c, i), i });
-        if (gd > 0 && (i < n - 1 || (L ? true : S().rk_gap_at_end))) items.push({ gap: true, i, dur: gd });
-      });
-      if (tail) items.push({ clip: tail, i: 0, loopTail: true });
-      return items;
+    let order = state.clips.map((c, i) => ({ clip: c, i }));
+    if (L) {
+      const last = state.clips[n - 1];
+      order = [{ clip: seg(last, last.in + L, last.out), i: n - 1 }, ...order.slice(0, n - 1),
+        { clip: seg(last, last.in, last.in + L), i: n - 1, loopTail: true }];
     }
-    const gd = S().gap_duration;
-    if (S().gap_at_start && !L) items.push({ gap: true, i: 0, dur: gd });
-    state.clips.forEach((c, i) => { if (i > 0) items.push({ gap: true, i: i - 1, dur: gd }); items.push({ clip: first(c, i), i }); });
-    if (tail) { items.push({ gap: true, i: n - 1, dur: gd }); items.push({ clip: tail, i: 0, loopTail: true }); }
-    else if (S().gap_at_end) items.push({ gap: true, i: n - 1, dur: gd });
+    const gd = isRank() ? S().rk_gap_duration : S().gap_duration;
+    const atStart = !L && !isRank() && S().gap_at_start;
+    const atEnd = !L && (isRank() ? S().rk_gap_at_end : S().gap_at_end);
+    if (atStart && gd > 0) items.push({ gap: true, i: 0, dur: gd });
+    order.forEach((o, k) => {
+      if (k > 0 && gd > 0) items.push({ gap: true, i: order[k - 1].i, dur: gd });
+      items.push(o);
+    });
+    if (atEnd && gd > 0) items.push({ gap: true, i: order[order.length - 1].i, dur: gd });
     return items;
   }
 
@@ -893,15 +893,15 @@
 
   // ------------------------------------------------------------ loop mulus Shorts
   function updateLoopUI() {
-    const on = !!S().loop_end, c = state.clips[0];
+    const on = !!S().loop_end, c = state.clips[state.clips.length - 1];
     $("loopBox").classList.toggle("on", on);
     $("loopSecRow").hidden = !on;
     let msg = "";
     if (on && c) {
       const need = S().loop_seconds * speedOf(c) + 0.5;
       msg = c.out - c.in >= need
-        ? `${S().loop_seconds} detik awal klip pertama dipindah ke paling akhir. Hanya untuk export 9:16.`
-        : `⚠ Klip pertama terlalu pendek (butuh minimal ${need.toFixed(1)} detik), jadi loop tidak dipakai.`;
+        ? `Klip terakhir dibelah: video dibuka dengan sisanya dan ditutup dengan ${String(S().loop_seconds).replace(".", ",")} detik awalnya. Hanya untuk export 9:16.`
+        : `⚠ Klip terakhir terlalu pendek (butuh minimal ${need.toFixed(1)} detik), jadi loop tidak dipakai.`;
     } else if (on) msg = "Tambahkan video dulu.";
     $("loopInfo").textContent = msg;
     $("loopInfo").classList.toggle("warn-txt", msg.startsWith("⚠"));
