@@ -100,3 +100,12 @@ exports/           hasil export (dibuat otomatis)
   video 1440p ke atas, jadi hasilnya lebih tajam walaupun sumbernya 1080p.
 - Kualitas *Terbaik* lebih lama di-render. Pakai *Cepat* untuk draft, lalu *Terbaik* untuk hasil akhir.
 - Mau teks yang lain? Ganti di kolom *Teks keterangan*, misalnya `football core. ⚽`.
+
+## Versi browser (tanpa install)
+
+Folder `web/` berisi versi yang berjalan langsung di browser, tanpa Python dan ffmpeg.
+
+- **Cara paling mudah:** buka file `web/Football-Core-Editor.html` dengan klik dua kali (Chrome atau Edge). Semua sudah ada di dalam satu file itu, dan butuh internet hanya untuk memuat font.
+- Export berjalan seperti merekam: lamanya sama dengan durasi video, dan tab harus tetap terbuka.
+- Hasil export terunduh ke folder Downloads.
+- Kalau `web/` diubah, buat ulang file satu-halaman dengan `python3 web/build_single.py`.

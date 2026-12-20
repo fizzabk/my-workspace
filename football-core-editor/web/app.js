@@ -122,8 +122,13 @@
   async function backsoundBuffer() {
     if (bsBuf) return bsBuf;
     if (!bsDefault) {
-      const r = await fetch("backsound_jeda.mp3");
-      bsDefault = await decodeFile(await r.arrayBuffer());
+      let ab;
+      if (window.FC_BACKSOUND_B64) { // versi satu file (dibuka langsung dari komputer)
+        const bin = atob(window.FC_BACKSOUND_B64), u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        ab = u.buffer;
+      } else ab = await (await fetch("backsound_jeda.mp3")).arrayBuffer();
+      bsDefault = await decodeFile(ab);
     }
     return bsDefault;
   }
