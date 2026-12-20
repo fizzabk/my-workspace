@@ -405,3 +405,13 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
 .paint-badge { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10; background: rgba(0,0,0,.8);
   color: #fff; font-size: 12px; font-weight: 700; padding: 6px 8px 6px 12px; border-radius: 99px; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
 .paint-badge button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 99px; padding: 4px 12px; font-weight: 800; cursor: pointer; }
+
+/* ---------- loop Shorts */
+.loop-box { margin-top: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.loop-box.on { border-color: #2c6a4a; background: #142019; }
+.loop-box .chk { display: flex; gap: 10px; align-items: flex-start; }
+.loop-box .chk input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.loop-box .chk small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.loop-sec { margin: 8px 0 0; }
+.loop-box .hint { margin-top: 6px; }
+.loop-box .hint:empty { display: none; }

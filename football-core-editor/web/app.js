@@ -20,6 +20,7 @@
     rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
+    loop_end: false, loop_seconds: 2,
   };
   const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
 
@@ -187,9 +188,10 @@
       el.addEventListener("input", () => {
         let nv = el.type === "checkbox" ? el.checked : (el.type === "range" || el.type === "number") ? parseFloat(el.value) : el.value;
         if (INT_KEYS.includes(k)) nv = Math.round(nv);
+        if (k === "loop_seconds") nv = parseFloat(nv);
         state.settings[k] = nv;
         showVal(k); applyStageLook(); updateClipGain();
-        if (/gap|caption|rk_/.test(k)) renderClips();
+        if (/gap|caption|rk_|loop_/.test(k)) renderClips();
         save();
       });
     });
@@ -269,12 +271,10 @@
   // ------------------------------------------------------------ daftar klip
   const rankOf = (i) => (S().rk_countdown ? state.clips.length - i : i + 1);
   function totalDuration() {
-    const n = state.clips.length;
-    if (!n) return 0;
-    const sum = state.clips.reduce((a, c) => a + lenOf(c), 0);
-    if (isRank()) return sum + (n - 1 + (S().rk_gap_at_end ? 1 : 0)) * S().rk_gap_duration;
-    return sum + (n - 1 + (S().gap_at_start ? 1 : 0) + (S().gap_at_end ? 1 : 0)) * S().gap_duration;
+    if (!state.clips.length) return 0;
+    return buildSeq(isRank() ? "9x16" : aspect).reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0);
   }
+
   function rangeText(c) {
     const f = fxOf(c), tags = [];
     if (f.speed !== 1) tags.push(f.speed + "×");
@@ -338,6 +338,7 @@
     list.ondragover = (e) => { if ([...e.dataTransfer.types].includes("text/clip")) e.preventDefault(); };
     list.ondrop = (e) => { const from = e.dataTransfer.getData("text/clip"); if (from) { e.preventDefault(); moveClipBefore(from, null); } };
     $("totalDur").textContent = n ? `${n} klip · ${fmt(totalDuration())}` : "";
+    updateLoopUI();
     updateClipText();
   }
   function moveClipBefore(fromId, beforeId) {
@@ -441,6 +442,7 @@
     const r = document.querySelector(`.clip[data-id="${c.id}"] .range`);
     if (r) r.innerHTML = rangeText(c);
     $("totalDur").textContent = `${state.clips.length} klip · ${fmt(totalDuration())}`;
+    updateLoopUI();
   }
   function setIn(t) { const c = sel(); if (!c) return; c.in = snap(clamp(t, 0, Math.max(0, c.out - FRAME * 3))); updateTrim(); refreshCard(); }
   function setOut(t) { const c = sel(); if (!c) return; c.out = snap(clamp(t, c.in + FRAME * 3, mediaDur())); updateTrim(); refreshCard(); }
@@ -526,20 +528,31 @@
   });
 
   // ------------------------------------------------------------ pemutar urutan (pratinjau & export)
-  function buildSeq() {
-    const items = [];
+  // Loop mulus Shorts: berlaku untuk 9:16 saja dan hanya bila klip pertama cukup panjang
+  function loopFor(fmt) {
+    if (fmt !== "9x16" || !S().loop_end || !state.clips.length) return 0;
+    const c = state.clips[0], L = S().loop_seconds * speedOf(c); // detik video sumber
+    return c.out - c.in >= L + 0.5 ? L : 0;
+  }
+  const seg = (c, a, b) => ({ ...c, in: a, out: b, _src: c }); // potongan dari klip c
+  function buildSeq(fmt) {
+    const items = [], n = state.clips.length, L = loopFor(fmt);
+    const first = (c, i) => (i === 0 && L ? seg(c, c.in + L, c.out) : c);
+    const tail = L ? seg(state.clips[0], state.clips[0].in, state.clips[0].in + L) : null;
     if (isRank()) {
       const gd = S().rk_gap_duration;
       state.clips.forEach((c, i) => {
-        items.push({ clip: c, i });
-        if (gd > 0 && (i < state.clips.length - 1 || S().rk_gap_at_end)) items.push({ gap: true, i, dur: gd });
+        items.push({ clip: first(c, i), i });
+        if (gd > 0 && (i < n - 1 || (L ? true : S().rk_gap_at_end))) items.push({ gap: true, i, dur: gd });
       });
+      if (tail) items.push({ clip: tail, i: 0, loopTail: true });
       return items;
     }
     const gd = S().gap_duration;
-    if (S().gap_at_start) items.push({ gap: true, i: 0, dur: gd });
-    state.clips.forEach((c, i) => { if (i > 0) items.push({ gap: true, i: i - 1, dur: gd }); items.push({ clip: c, i }); });
-    if (S().gap_at_end) items.push({ gap: true, i: state.clips.length - 1, dur: gd });
+    if (S().gap_at_start && !L) items.push({ gap: true, i: 0, dur: gd });
+    state.clips.forEach((c, i) => { if (i > 0) items.push({ gap: true, i: i - 1, dur: gd }); items.push({ clip: first(c, i), i }); });
+    if (tail) { items.push({ gap: true, i: n - 1, dur: gd }); items.push({ clip: tail, i: 0, loopTail: true }); }
+    else if (S().gap_at_end) items.push({ gap: true, i: n - 1, dur: gd });
     return items;
   }
 
@@ -575,7 +588,7 @@
 
   /* opts: { fmt, record, canvas } */
   async function runSequence(opts) {
-    const items = buildSeq();
+    const items = buildSeq(opts.fmt);
     const s = {
       items, k: -1, fmt: opts.fmt, record: opts.record, canvas: opts.canvas, cur: null, other: null,
       gapLeft: 0, paused: false, stopped: false, last: performance.now(), done: null, music: null, elapsed: 0,
@@ -704,8 +717,8 @@
     FC.compose(ctx, cvs.width, cvs.height, {
       tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
       vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
-      fx: it.gap ? null : renderFx(it.clip, t), textOnClips: textOnClipsFor(s.fmt),
-      blur: it.gap ? null : blurOpt(it.clip, false),
+      fx: it.gap ? null : renderFx(it.clip._src || it.clip, t), textOnClips: textOnClipsFor(s.fmt),
+      blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
       rank: { clips: state.clips, index: it.i },
     });
     if (s.record && frameNo % 3 === 0) {
@@ -876,6 +889,22 @@
       ul.appendChild(li);
     }
     $("results").open = results.length > 0;
+  }
+
+  // ------------------------------------------------------------ loop mulus Shorts
+  function updateLoopUI() {
+    const on = !!S().loop_end, c = state.clips[0];
+    $("loopBox").classList.toggle("on", on);
+    $("loopSecRow").hidden = !on;
+    let msg = "";
+    if (on && c) {
+      const need = S().loop_seconds * speedOf(c) + 0.5;
+      msg = c.out - c.in >= need
+        ? `${S().loop_seconds} detik awal klip pertama dipindah ke paling akhir. Hanya untuk export 9:16.`
+        : `⚠ Klip pertama terlalu pendek (butuh minimal ${need.toFixed(1)} detik), jadi loop tidak dipakai.`;
+    } else if (on) msg = "Tambahkan video dulu.";
+    $("loopInfo").textContent = msg;
+    $("loopInfo").classList.toggle("warn-txt", msg.startsWith("⚠"));
   }
 
   // ------------------------------------------------------------ panel efek klip
