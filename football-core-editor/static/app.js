@@ -159,7 +159,7 @@
     caption.textContent = S().caption || "";
     caption.style.fontSize = (S().font_size * short / 1080) + "px";
     caption.style.top = (inCb && S().glitch_show_caption ? 62 : S().text_y) + "%";
-    caption.classList.toggle("hide", isRank() || !has || !(inGap || S().text_on_clips) || (inCb && !S().glitch_show_caption));
+    caption.classList.toggle("hide", isRank() || !has || !(inGap || (aspect === "9x16" ? S().text_on_clips_9x16 : S().text_on_clips)) || (inCb && !S().glitch_show_caption));
     $("cbText").textContent = S().glitch_center_text || "";
     $("cbText").style.fontSize = (S().glitch_center_size * short / 1080) + "px";
 

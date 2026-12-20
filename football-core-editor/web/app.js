@@ -6,7 +6,7 @@
 
   const DEFAULTS = {
     template: "jeda",
-    caption: "football core.", font_size: 40, text_y: 50, text_on_clips: true,
+    caption: "football core.", font_size: 40, text_y: 50, text_on_clips: true, text_on_clips_9x16: false,
     gap_duration: 0.5, gap_at_start: false, gap_at_end: false,
     fit_9x16: "fit", fit_16x9: "blur",
     clip_audio: true, clip_volume: 1, backsound_volume: 1, music_volume: 0.6,
@@ -14,14 +14,14 @@
     glitch_center_text: "Quicklaugh27", glitch_center_size: 140, glitch_show_caption: false,
     glitch_intensity: 1, glitch_edge: 0.2,
     watermark_text: "Quicklaugh27", watermark_pos: "tr", watermark_size: 30, watermark_opacity: 0.7,
-    quality: "terbaik", resolution: "1080",
+    quality: "terbaik", resolution: "1080", hd_look: false,
     rk_title1: "RANKING", rk_title2: "FOOTBALL CORE", rk_color1: "#ffffff", rk_color2: "#ff2b3d",
     rk_title_font: "barlow", rk_title_size: 94, rk_title_y: 14,
     rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
   };
-  const BITRATE = { terbaik: 22e6, tinggi: 14e6, cepat: 7e6 };
+  const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
 
   function loadSettings() {
     try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch (_) { return { ...DEFAULTS }; }
@@ -200,6 +200,7 @@
     if (!b) return;
     for (const x of $("tabs").children) x.classList.toggle("on", x === b);
     document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.dataset.tab !== b.dataset.tab));
+    document.querySelector(".tab-body").scrollTop = 0;
   });
   function setAspect(a) {
     aspect = a;
@@ -233,19 +234,50 @@
     const ctx = sc.getContext("2d");
     FC.compose(ctx, sc.width, sc.height, {
       tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
-      gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo,
+      gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo, fx: c ? renderFx(c, video.currentTime) : null,
+      textOnClips: textOnClipsFor(aspect),
       rank: { clips: state.clips, index: Math.max(0, state.clips.indexOf(c)) },
     });
   }
+
+  // ------------------------------------------------------------ efek klip (zoom, kecepatan, warna)
+  const FX_DEF = { zoom: 1, motion: "static", px: 0.5, py: 0.5, speed: 1, bri: 100, con: 100, sat: 100, flip: false };
+  const fxOf = (c) => ({ ...FX_DEF, ...((c && c.fx) || {}) });
+  const speedOf = (c) => fxOf(c).speed || 1;
+  const lenOf = (c) => Math.max(0, c.out - c.in) / speedOf(c); // durasi di hasil akhir
+  const smooth = (x) => x * x * (3 - 2 * x);
+  function renderFx(c, t) {
+    const f = fxOf(c), Z = f.zoom;
+    const span = Math.max(0.001, c.out - c.in);
+    const p = clamp((t - c.in) / span, 0, 1), el = Math.max(0, (t - c.in) / f.speed);
+    let z = Z;
+    if (f.motion === "in") z = 1 + (Z - 1) * smooth(p);
+    else if (f.motion === "out") z = Z - (Z - 1) * smooth(p);
+    else if (f.motion === "punch") z = 1 + (Z - 1) * Math.pow(1 - Math.min(1, el / 0.5), 2);
+    else if (f.motion === "pulse") z = 1 + (Z - 1) * Math.exp(-Math.pow((p - 0.5) / 0.09, 2));
+    const fl = [];
+    if (f.bri !== 100) fl.push(`brightness(${f.bri / 100})`);
+    if (f.con !== 100) fl.push(`contrast(${f.con / 100})`);
+    if (f.sat !== 100) fl.push(`saturate(${f.sat / 100})`);
+    if (S().hd_look) fl.push("contrast(1.06) saturate(1.12)");
+    return { z, px: f.px, py: f.py, flip: f.flip, filter: fl.join(" ") };
+  }
+  const textOnClipsFor = (f) => (f === "9x16" ? !!S().text_on_clips_9x16 : !!S().text_on_clips);
 
   // ------------------------------------------------------------ daftar klip
   const rankOf = (i) => (S().rk_countdown ? state.clips.length - i : i + 1);
   function totalDuration() {
     const n = state.clips.length;
     if (!n) return 0;
-    const sum = state.clips.reduce((a, c) => a + Math.max(0, c.out - c.in), 0);
+    const sum = state.clips.reduce((a, c) => a + lenOf(c), 0);
     if (isRank()) return sum + (n - 1 + (S().rk_gap_at_end ? 1 : 0)) * S().rk_gap_duration;
     return sum + (n - 1 + (S().gap_at_start ? 1 : 0) + (S().gap_at_end ? 1 : 0)) * S().gap_duration;
+  }
+  function rangeText(c) {
+    const f = fxOf(c), tags = [];
+    if (f.speed !== 1) tags.push(f.speed + "×");
+    if (f.zoom > 1) tags.push("zoom");
+    return `${fmt(c.in)} → ${fmt(c.out)} · <b>${lenOf(c).toFixed(1)}s</b>${tags.length ? ` <span class="fx-tag">${tags.join(" · ")}</span>` : ""}`;
   }
   function renderClips() {
     const list = $("clipList");
@@ -273,7 +305,7 @@
         <div class="meta">
           <div class="name" title="${esc(m.name)}">${esc(m.name)}</div>
           ${sub}
-          <div class="range">${fmt(c.in)} → ${fmt(c.out)} · <b>${(c.out - c.in).toFixed(1)}s</b></div>
+          <div class="range">${rangeText(c)}</div>
         </div>
         <div class="acts">
           <button data-act="up" title="Naikkan">↑</button>
@@ -370,7 +402,7 @@
     document.querySelectorAll(".clip").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
     $("trimUI").classList.toggle("disabled", !c);
     $("stageEmpty").hidden = !!c;
-    updateClipText();
+    updateClipText(); updateFxUI();
     if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Editor"; return; }
     const idx = state.clips.indexOf(c);
     $("editorTitle").textContent = isRank() ? `Klip #${rankOf(idx)} · ${mediaOf(c)?.name || ""}` : `Klip ${idx + 1} · ${mediaOf(c)?.name || ""}`;
@@ -398,13 +430,13 @@
     $("timeDur").textContent = fmt(D);
     if (document.activeElement !== $("inInput")) $("inInput").value = c.in.toFixed(2);
     if (document.activeElement !== $("outInput")) $("outInput").value = c.out.toFixed(2);
-    $("clipLen").textContent = (c.out - c.in).toFixed(2) + "s";
+    $("clipLen").textContent = (c.out - c.in).toFixed(2) + "s" + (speedOf(c) !== 1 ? ` → ${lenOf(c).toFixed(2)}s` : "");
     $("btnPlay").textContent = video.paused ? "▶" : "❚❚";
   }
   function refreshCard() {
     const c = sel(); if (!c) return;
     const r = document.querySelector(`.clip[data-id="${c.id}"] .range`);
-    if (r) r.innerHTML = `${fmt(c.in)} → ${fmt(c.out)} · <b>${(c.out - c.in).toFixed(1)}s</b>`;
+    if (r) r.innerHTML = rangeText(c);
     $("totalDur").textContent = `${state.clips.length} klip · ${fmt(totalDuration())}`;
   }
   function setIn(t) { const c = sel(); if (!c) return; c.in = snap(clamp(t, 0, Math.max(0, c.out - FRAME * 3))); updateTrim(); refreshCard(); }
@@ -544,7 +576,8 @@
     const s = {
       items, k: -1, fmt: opts.fmt, record: opts.record, canvas: opts.canvas, cur: null, other: null,
       gapLeft: 0, paused: false, stopped: false, last: performance.now(), done: null, music: null, elapsed: 0,
-      total: items.reduce((a, it) => a + (it.gap ? it.dur : it.clip.out - it.clip.in), 0),
+      total: items.reduce((a, it) => a + (it.gap ? it.dur : lenOf(it.clip)), 0),
+      frames: 0, recTime: 0, fs: !!opts.fs,
       ready: new Map(),
     };
     seq = s;
@@ -596,6 +629,7 @@
     if (el !== s.cur) { s.other = s.cur; s.cur = el; }
     s.other.pause();
     s.ready.delete(s.other);
+    el.defaultPlaybackRate = el.playbackRate = speedOf(it.clip);
     await el.play().catch(() => {});
     // klip langsung berikutnya tanpa jeda: siapkan di elemen lain
     const nxt = s.items[k + 1];
@@ -640,17 +674,20 @@
     } else {
       const c = it.clip, el = s.cur;
       t = el.currentTime;
-      clipDone = t - c.in;
+      const sp = speedOf(c);
+      clipDone = (t - c.in) / sp;
       if (!isRank() && gapStyleFor(s.fmt) !== "plain") {
         const e = S().glitch_edge;
         const prevGap = s.items[s.k - 1] && s.items[s.k - 1].gap, nextGap = s.items[s.k + 1] && s.items[s.k + 1].gap;
-        if ((prevGap && t < c.in + e) || (nextGap && t > c.out - e)) edge = 1;
+        if ((prevGap && (t - c.in) / sp < e) || (nextGap && (c.out - t) / sp < e)) edge = 1;
       }
     }
-    draw(s, it, edge);
-    const before = s.items.slice(0, s.k).reduce((a, x) => a + (x.gap ? x.dur : x.clip.out - x.clip.in), 0);
+    draw(s, it, edge, t);
+    if (s.record) { s.frames++; s.recTime += dt; }
+    const before = s.items.slice(0, s.k).reduce((a, x) => a + (x.gap ? x.dur : lenOf(x.clip)), 0);
     s.elapsed = before + Math.max(0, clipDone);
     if (s.record) progress(s);
+    else if (s.fs) fsProgress(s);
     else $("seqInfo").textContent = it.gap ? "jeda" : (isRank() ? `nomor ${rankOf(it.i)}` : `klip ${it.i + 1}/${state.clips.length}`);
     const finished = it.gap ? s.gapLeft <= 0 : (!s.cur.seeking && (t >= it.clip.out - 0.008 || s.cur.ended));
     if (finished) {
@@ -659,11 +696,12 @@
     }
   }
 
-  function draw(s, it, edge) {
+  function draw(s, it, edge, t) {
     const cvs = s.canvas, ctx = cvs.getContext("2d");
     FC.compose(ctx, cvs.width, cvs.height, {
       tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
       vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
+      fx: it.gap ? null : renderFx(it.clip, t), textOnClips: textOnClipsFor(s.fmt),
       rank: { clips: state.clips, index: it.i },
     });
     if (s.record && frameNo % 3 === 0) {
@@ -723,8 +761,8 @@
   function startRecorder(s) {
     const stream = s.canvas.captureStream(60);
     for (const tr of recDest.stream.getAudioTracks()) stream.addTrack(tr);
-    const k = S().resolution === "1440" ? 1.7 : 1;
-    const rec = new MediaRecorder(stream, { mimeType: MIME || undefined, videoBitsPerSecond: Math.round((BITRATE[S().quality] || BITRATE.terbaik) * k), audioBitsPerSecond: 256000 });
+    const k = S().resolution === "1440" ? 1.8 : 1;
+    const rec = new MediaRecorder(stream, { mimeType: MIME || undefined, videoBitsPerSecond: Math.round((BITRATE[S().quality] || BITRATE.terbaik) * k), audioBitsPerSecond: 320000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = () => s.resolve(s.cancelled ? null : new Blob(chunks, { type: (MIME || "video/webm").split(";")[0] }));
@@ -786,7 +824,11 @@
     renderResults();
     $("emTitle").textContent = "Export selesai ✓";
     $("emBar").style.width = "100%";
-    $("emMsg").textContent = `${name} · ${(blob.size / 1048576).toFixed(1)} MB`;
+    const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
+    const mbps = s && s.total ? (blob.size * 8 / s.total / 1e6) : 0;
+    $("emMsg").innerHTML = `${esc(name)} · ${(blob.size / 1048576).toFixed(1)} MB · ${mbps.toFixed(0)} Mbps<br>` + (fps >= 55
+      ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
+      : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`);
     $("emSave").hidden = false; $("emPlay").hidden = false; $("emCancel").textContent = "Tutup";
     $("emSave").onclick = () => saveBlob(blob, name);
     $("emPlay").onclick = () => playResult(r);
@@ -829,6 +871,131 @@
     }
     $("results").open = results.length > 0;
   }
+
+  // ------------------------------------------------------------ panel efek klip
+  const FX_IN = { fxZoom: "zoom", fxMotion: "motion", fxSpeed: "speed", fxBri: "bri", fxCon: "con", fxSat: "sat", fxFlip: "flip" };
+  function updateFxUI() {
+    const c = sel();
+    $("fxCard").classList.toggle("disabled", !c);
+    const f = fxOf(c);
+    $("fxZoom").value = f.zoom; $("fxMotion").value = f.motion; $("fxSpeed").value = String(f.speed);
+    $("fxBri").value = f.bri; $("fxCon").value = f.con; $("fxSat").value = f.sat; $("fxFlip").checked = f.flip;
+    $("fxZoomVal").textContent = f.zoom.toFixed(2) + "×";
+    $("fxBriVal").textContent = f.bri + "%"; $("fxConVal").textContent = f.con + "%"; $("fxSatVal").textContent = f.sat + "%";
+    const parts = [];
+    if (f.zoom > 1) parts.push(`zoom ${f.zoom.toFixed(2)}×` + (f.motion !== "static" ? " bergerak" : ""));
+    if (f.speed !== 1) parts.push(f.speed + "× kecepatan");
+    if (f.bri !== 100 || f.con !== 100 || f.sat !== 100) parts.push("warna");
+    if (f.flip) parts.push("cermin");
+    $("fxSummary").textContent = c ? (parts.join(" · ") || "belum ada efek") : "pilih klip dulu";
+    if (c) { video.defaultPlaybackRate = video.playbackRate = f.speed; }
+  }
+  for (const [id, key] of Object.entries(FX_IN)) {
+    $(id).addEventListener("input", (e) => {
+      const c = sel(); if (!c) return;
+      const el = e.target;
+      const v = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" && key === "motion" ? el.value : parseFloat(el.value);
+      c.fx = { ...fxOf(c), [key]: v };
+      if (key === "motion" && v !== "static" && c.fx.zoom <= 1) { c.fx.zoom = 1.5; toast("Zoom diatur ke 1.5× supaya gerakannya terlihat"); }
+      updateFxUI(); refreshCard(); markDirty();
+    });
+  }
+  $("btnOpenFx").onclick = () => {
+    $("tabs").querySelector('[data-tab="efek"]').click();
+    if (IS_PHONE) $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("fxReset").onclick = () => { const c = sel(); if (!c) return; delete c.fx; updateFxUI(); refreshCard(); markDirty(); toast("Efek klip direset"); };
+  $("fxAll").onclick = () => {
+    const c = sel(); if (!c) return;
+    const f = fxOf(c);
+    state.clips.forEach((x) => { x.fx = { ...f }; });
+    renderClips(); updateFxUI(); toast(`Efek diterapkan ke ${state.clips.length} klip`, "ok");
+  };
+  $("fxCenter").onclick = () => { const c = sel(); if (!c) return; c.fx = { ...fxOf(c), px: 0.5, py: 0.5 }; markDirty(); showFocusDot(c); };
+  // ketuk layar pratinjau = pilih titik fokus zoom
+  let focusTap = null;
+  stage.addEventListener("pointerdown", (e) => { if (!seq && sel()) focusTap = [e.clientX, e.clientY]; });
+  stage.addEventListener("pointerup", (e) => {
+    const c = sel();
+    if (!focusTap || seq || !c) return;
+    const moved = Math.hypot(e.clientX - focusTap[0], e.clientY - focusTap[1]);
+    focusTap = null;
+    if (moved > 8) return;
+    const r = stage.getBoundingClientRect();
+    c.fx = { ...fxOf(c), px: clamp((e.clientX - r.left) / r.width, 0, 1), py: clamp((e.clientY - r.top) / r.height, 0, 1) };
+    if (c.fx.zoom <= 1) { c.fx.zoom = 1.5; updateFxUI(); refreshCard(); toast("Titik fokus dipilih, zoom diatur ke 1.5×"); }
+    markDirty(); showFocusDot(c);
+  });
+  function showFocusDot(c) {
+    const f = fxOf(c);
+    let d = stage.querySelector(".focus-dot");
+    if (!d) { d = document.createElement("div"); d.className = "focus-dot"; stage.appendChild(d); }
+    d.style.left = f.px * 100 + "%"; d.style.top = f.py * 100 + "%"; d.hidden = false;
+    clearTimeout(d._t); d._t = setTimeout(() => (d.hidden = true), 1200);
+  }
+
+  // ------------------------------------------------------------ pratinjau layar penuh
+  let fsFmt = "9x16", fsIdle = null;
+  const fsView = $("fsView"), fsCanvas = $("fsCanvas");
+  function sizeFs() {
+    const [ew, eh] = exportDims(fsFmt);
+    const ar = ew / eh, vw = window.innerWidth, vh = window.innerHeight;
+    let w = vw, h = vw / ar;
+    if (h > vh) { h = vh; w = vh * ar; }
+    fsCanvas.style.width = Math.floor(w) + "px"; fsCanvas.style.height = Math.floor(h) + "px";
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.min(ew, Math.round(w * dpr));
+    fsCanvas.width = Math.round(pw / 2) * 2; fsCanvas.height = Math.round(pw / ar / 2) * 2;
+  }
+  function fsWake() {
+    fsView.classList.remove("idle");
+    clearTimeout(fsIdle);
+    fsIdle = setTimeout(() => { if (seq && seq.fs) fsView.classList.add("idle"); }, 2500);
+  }
+  fsView.addEventListener("pointermove", fsWake);
+  fsView.addEventListener("pointerdown", fsWake);
+  async function openFs(f) {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    fsFmt = isRank() ? "9x16" : (f || aspect);
+    if (seq) stopSequence();
+    audio(); unlockVideos();
+    fsView.hidden = false;
+    if (fsView.requestFullscreen && !document.fullscreenElement) { try { await fsView.requestFullscreen({ navigationUI: "hide" }); } catch (_) {} }
+    playFs();
+  }
+  async function playFs() {
+    if (seq) { stopSequence(); await new Promise((r) => setTimeout(r, 60)); }
+    $("fsSeg").hidden = isRank();
+    for (const b of $("fsSeg").children) b.classList.toggle("on", b.dataset.f === fsFmt);
+    $("fsInfo").textContent = (isRank() ? "Ranking Shorts" : "Jeda Football Core") + " · " + (fsFmt === "9x16" ? "9:16" : "16:9") + " · pratinjau";
+    $("fsPlay").textContent = "↻ Putar dari awal";
+    sizeFs(); fsWake();
+    try { await runSequence({ fmt: fsFmt, record: false, canvas: fsCanvas, fs: true }); }
+    catch (e) { toast("Pratinjau gagal: " + e.message, "err"); }
+    if (seq && seq.fs) seq = null;
+    if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+    if (!fsView.hidden) { $("fsPlay").textContent = "↻ Putar lagi"; fsView.classList.remove("idle"); clearTimeout(fsIdle); }
+  }
+  function fsProgress(s) {
+    $("fsBar").style.width = (s.total ? clamp(s.elapsed / s.total, 0, 1) * 100 : 0).toFixed(1) + "%";
+    $("fsTime").textContent = `${fmt(s.elapsed)} / ${fmt(s.total)}`;
+  }
+  async function closeFs() {
+    if (fsView.hidden) return;
+    if (seq && seq.fs) stopSequence();
+    fsView.hidden = true;
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (_) {} }
+    selectClip(selId);
+  }
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !fsView.hidden) closeFs(); else if (!fsView.hidden) sizeFs(); });
+  window.addEventListener("resize", () => { if (!fsView.hidden) sizeFs(); });
+  $("fsClose").onclick = closeFs;
+  $("fsPlay").onclick = () => { audio(); unlockVideos(); playFs(); };
+  $("fsSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b && b.dataset.f !== fsFmt) { fsFmt = b.dataset.f; playFs(); } });
+  $("fsExport").onclick = async () => { const f = fsFmt; await closeFs(); startExport(f); };
+  document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !fsView.hidden) closeFs(); }, true);
+  $("btnFs").onclick = () => openFs(aspect);
+  $("btnFs2").onclick = () => openFs(aspect);
 
   // ------------------------------------------------------------ tambah video
   function thumbOf(url) {
@@ -875,7 +1042,7 @@
     }
     if (last) { selectClip(last); toast(`${ok} video ditambahkan`, "ok"); }
   }
-  $("mbPreview").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
+  $("mbPreview").onclick = () => openFs(aspect);
   $("mbSettings").onclick = () => $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
   $("mbExport").onclick = () => {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }

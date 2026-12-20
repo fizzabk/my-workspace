@@ -9,15 +9,26 @@ window.FC = (() => {
   // ---------------------------------------------------------- video ke canvas
   function srcSize(v) { return [v.videoWidth || 16, v.videoHeight || 9]; }
   let blurCv = null;
-  function drawFit(ctx, W, H, v, mode) {
+  /* fx: { z: zoom (1 = normal), px, py: titik fokus zoom (0..1 dari bingkai), flip, filter: string CSS filter } */
+  function drawFit(ctx, W, H, v, mode, fx) {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     if (!v || !v.videoWidth) return;
+    fx = fx || {};
+    const z = Math.max(1, fx.z || 1), F = [(fx.px ?? 0.5) * W, (fx.py ?? 0.5) * H];
+    const put = (x, y, w, h) => { // gambar video utama dengan zoom, cermin, dan warna
+      const nx = F[0] - (F[0] - x) * z, ny = F[1] - (F[1] - y) * z, nw = w * z, nh = h * z;
+      ctx.save();
+      if (fx.filter) ctx.filter = fx.filter;
+      if (fx.flip) { ctx.translate(nx + nw / 2, 0); ctx.scale(-1, 1); ctx.drawImage(v, -nw / 2, ny, nw, nh); }
+      else ctx.drawImage(v, nx, ny, nw, nh);
+      ctx.restore();
+    };
     const [vw, vh] = srcSize(v);
     const cover = Math.max(W / vw, H / vh), contain = Math.min(W / vw, H / vh);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     if (mode === "fill") {
       const w = vw * cover, h = vh * cover;
-      ctx.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
+      put((W - w) / 2, (H - h) / 2, w, h);
       return;
     }
     if (mode === "blur") {
@@ -25,13 +36,13 @@ window.FC = (() => {
       if (!blurCv || blurCv.width !== bw || blurCv.height !== bh) blurCv = mk(bw, bh);
       const b = blurCv.getContext("2d");
       const s = Math.max(bw / vw, bh / vh);
-      b.filter = "blur(2.5px) brightness(0.86)";
+      b.filter = "blur(2.5px) brightness(0.86)" + (fx.filter ? " " + fx.filter : "");
       b.drawImage(v, (bw - vw * s) / 2 - 2, (bh - vh * s) / 2 - 2, vw * s + 4, vh * s + 4);
       b.filter = "none";
       ctx.drawImage(blurCv, 0, 0, W, H);
     }
     const w = vw * contain, h = vh * contain;
-    ctx.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
+    put((W - w) / 2, (H - h) / 2, w, h);
   }
 
   // ---------------------------------------------------------- teks
@@ -225,7 +236,7 @@ window.FC = (() => {
   function compose(ctx, W, H, o) {
     const S = o.S, f = o.f | 0;
     ctx.save();
-    if (o.mode === "clip") drawFit(ctx, W, H, o.video, o.fit);
+    if (o.mode === "clip") drawFit(ctx, W, H, o.video, o.fit, o.fx);
     else if (o.mode === "gap" && o.gapStyle === "colorbar") colorbar(ctx, W, H, S, f, o.vertical);
     else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
 
@@ -235,7 +246,7 @@ window.FC = (() => {
       const gl = o.mode === "gap" ? (o.gapStyle === "glitch" ? 1 : 0) : (o.edge || 0);
       if (o.mode === "clip" && gl > 0) glitchFrame(ctx, W, H, f, S.glitch_intensity * gl);
       if (o.mode === "gap" && o.gapStyle === "glitch") addNoise(ctx, W, H, f, 0.12 * S.glitch_intensity);
-      if (o.mode === "gap" ? o.gapStyle !== "colorbar" : S.text_on_clips)
+      if (o.mode === "gap" ? o.gapStyle !== "colorbar" : o.textOnClips)
         caption(ctx, W, H, S, gl > 0 ? S.glitch_intensity : 0, f);
     }
     if (o.mode !== "none") watermark(ctx, W, H, S, o.vertical);

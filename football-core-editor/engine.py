@@ -43,7 +43,8 @@ DEFAULT_SETTINGS = {
     "caption": "football core.",
     "font_size": 40,            # px pada sisi pendek 1080
     "text_y": 50,               # posisi vertikal teks dalam persen tinggi
-    "text_on_clips": True,      # teks tetap tampil di atas klip (seperti referensi)
+    "text_on_clips": True,      # 16:9: teks tetap tampil di atas klip
+    "text_on_clips_9x16": False,  # 9:16: teks "football core." hanya saat jeda
     "gap_duration": 0.5,        # detik
     "gap_at_start": False,
     "gap_at_end": False,
@@ -345,7 +346,7 @@ def render_clip(src, t_in, nframes, fmt, settings, textfile_rel, out_video, out_
     post = [f"fps={FPS}", "tpad=stop_mode=clone:stop_duration=2", "format=yuv420p"]
     if E:
         post += _glitch_filters(E, W, H, inten)
-    if settings["text_on_clips"]:
+    if settings["text_on_clips_9x16" if fmt == "9x16" else "text_on_clips"]:
         post += _text_filters(settings, W, H, textfile_rel, E, inten)
     post += _watermark_filters(settings, W, H, wm_rel, fmt == "9x16")
     chain.append("[fit]" + ",".join(post) + "[v]")
