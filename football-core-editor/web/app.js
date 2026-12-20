@@ -1,0 +1,880 @@
+/* Football Core Editor (versi browser): semua diproses di browser, tanpa server. */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const FPS = 30, FRAME = 1 / FPS;
+  const STORE = "fce_settings_v1";
+
+  const DEFAULTS = {
+    template: "jeda",
+    caption: "football core.", font_size: 40, text_y: 50, text_on_clips: true,
+    gap_duration: 0.5, gap_at_start: false, gap_at_end: false,
+    fit_9x16: "fit", fit_16x9: "blur",
+    clip_audio: true, clip_volume: 1, backsound_volume: 1, music_volume: 0.6,
+    gap_style_9x16: "plain", gap_style_16x9: "colorbar",
+    glitch_center_text: "Quicklaugh27", glitch_center_size: 140, glitch_show_caption: false,
+    glitch_intensity: 1, glitch_edge: 0.2,
+    watermark_text: "Quicklaugh27", watermark_pos: "tr", watermark_size: 30, watermark_opacity: 0.7,
+    quality: "terbaik", resolution: "1080",
+    rk_title1: "RANKING", rk_title2: "FOOTBALL CORE", rk_color1: "#ffffff", rk_color2: "#ff2b3d",
+    rk_title_font: "barlow", rk_title_size: 94, rk_title_y: 14,
+    rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
+    rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
+    rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
+  };
+  const BITRATE = { terbaik: 22e6, tinggi: 14e6, cepat: 7e6 };
+
+  function loadSettings() {
+    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch (_) { return { ...DEFAULTS }; }
+  }
+  let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
+  let selId = null, aspect = "9x16", seq = null, frameNo = 0;
+  const results = [];
+
+  const vA = $("vA"), vB = $("vB"), stage = $("stage"), sc = $("stageCanvas");
+  const video = vA; // video untuk mengedit
+
+  // ------------------------------------------------------------ util
+  const fmt = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const snap = (t) => Math.round(t * FPS) / FPS;
+  const uid = () => Math.random().toString(16).slice(2, 12);
+  const sel = () => state.clips.find((c) => c.id === selId) || null;
+  const mediaOf = (c) => (c ? state.media[c.media] : null);
+  const S = () => state.settings;
+  const isRank = () => S().template === "ranking";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const wait = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
+
+  function toast(msg, kind = "") {
+    const t = document.createElement("div");
+    t.className = "toast " + kind; t.textContent = msg;
+    $("toasts").appendChild(t);
+    setTimeout(() => t.classList.add("out"), 3800);
+    setTimeout(() => t.remove(), 4300);
+  }
+  let saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(state.settings)); } catch (_) {} }, 250);
+  }
+
+  // ------------------------------------------------------------ dukungan browser & penyimpanan
+  const MIMES = ["video/mp4;codecs=avc1.640033,mp4a.40.2", "video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  const canRecord = typeof MediaRecorder !== "undefined" && !!HTMLCanvasElement.prototype.captureStream;
+  const MIME = canRecord ? MIMES.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (_) { return false; } }) || "" : "";
+  const EXT = MIME.startsWith("video/mp4") ? "mp4" : "webm";
+  if (!canRecord) {
+    $("browserWarn").hidden = false;
+    $("browserWarn").textContent = "Browser ini belum bisa merekam export. Buka halaman ini di Google Chrome atau Microsoft Edge versi terbaru.";
+  } else if (EXT !== "mp4") {
+    $("browserWarn").hidden = false;
+    $("browserWarn").textContent = "Browser ini hanya bisa menyimpan export sebagai WebM. YouTube tetap menerimanya, tapi untuk MP4 pakai Chrome/Edge versi terbaru.";
+  }
+  $("codecInfo").textContent = canRecord ? `Format file export di browser ini: ${EXT.toUpperCase()}${EXT === "mp4" ? " (H.264 + AAC)" : ""}.` : "";
+
+  let downloadsP = null;
+  function downloads() {
+    if (!downloadsP) downloadsP = window.claude && typeof window.claude.use === "function"
+      ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
+    return downloadsP;
+  }
+  if (window.claude) downloads();
+
+  async function saveBlob(blob, filename) {
+    const dl = await Promise.race([downloads(), new Promise((r) => setTimeout(() => r(undefined), 4000))]);
+    if (dl) {
+      try { await dl.save({ filename, data: blob }); toast("Video disimpan: " + filename, "ok"); return; }
+      catch (e) { toast("Penyimpanan dibatalkan atau ditolak" + (e && e.message ? ": " + e.message : ""), "warn"); return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // ------------------------------------------------------------ audio
+  let AC = null, master, recDest, clipGain = new Map(), bsBuf = null, bsDefault = null, musicBuf = null;
+  function audio() {
+    if (AC) { if (AC.state === "suspended" && !(seq && seq.paused)) AC.resume().catch(() => {}); return AC; }
+    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive", sampleRate: 48000 });
+    master = AC.createGain(); master.connect(AC.destination);
+    recDest = AC.createMediaStreamDestination(); master.connect(recDest);
+    for (const v of [vA, vB]) {
+      const g = AC.createGain();
+      AC.createMediaElementSource(v).connect(g); g.connect(master);
+      clipGain.set(v, g);
+    }
+    updateClipGain();
+    return AC;
+  }
+  document.addEventListener("pointerdown", () => audio(), { capture: true });
+  document.addEventListener("keydown", () => audio(), { capture: true });
+  function updateClipGain() {
+    if (!AC) return;
+    const v = S().clip_audio ? clamp(S().clip_volume, 0, 2) : 0;
+    for (const g of clipGain.values()) g.gain.value = v;
+  }
+  async function decodeFile(fileOrBuf) {
+    const ab = fileOrBuf instanceof ArrayBuffer ? fileOrBuf : await fileOrBuf.arrayBuffer();
+    return await audio().decodeAudioData(ab);
+  }
+  async function backsoundBuffer() {
+    if (bsBuf) return bsBuf;
+    if (!bsDefault) {
+      const r = await fetch("backsound_jeda.mp3");
+      bsDefault = await decodeFile(await r.arrayBuffer());
+    }
+    return bsDefault;
+  }
+  function playBuffer(buf, vol, loop = false) {
+    if (!buf || vol <= 0) return null;
+    const src = AC.createBufferSource(), g = AC.createGain();
+    src.buffer = buf; src.loop = loop; g.gain.value = vol;
+    src.connect(g); g.connect(master); src.start();
+    return src;
+  }
+
+  // ------------------------------------------------------------ template
+  $("tplSwitch").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tpl]");
+    if (!b || b.dataset.tpl === S().template) return;
+    if (seq) stopSequence();
+    state.settings.template = b.dataset.tpl;
+    applyTemplate(); renderClips(); save();
+    toast(isRank() ? "Template Ranking Top 5 (Shorts 9:16) aktif" : "Template Jeda Football Core aktif");
+  });
+  function applyTemplate() {
+    const t = S().template || "jeda";
+    for (const b of $("tplSwitch").children) b.classList.toggle("on", b.dataset.tpl === t);
+    document.querySelectorAll("[data-tpl]").forEach((el) => { if (!el.closest("#tplSwitch")) el.hidden = el.dataset.tpl !== t; });
+    $("aspectSeg").hidden = t === "ranking";
+    if (t === "ranking") setAspect("9x16");
+    $("exp9Label").textContent = t === "ranking" ? "Export Shorts 9:16" : "Export 9:16";
+    $("exp9Sub").textContent = t === "ranking" ? "Template Ranking · 60 fps" : "Shorts / Reels / TikTok · 60 fps";
+    $("rankHint").hidden = t !== "ranking";
+    applyStageLook();
+  }
+
+  // ------------------------------------------------------------ settings
+  const VAL_FMT = {
+    gap_duration: (v) => v.toFixed(2) + " s", rk_gap_duration: (v) => v.toFixed(2) + " s",
+    font_size: (v) => v + " px", text_y: (v) => v + " %", rk_title_y: (v) => v + " %",
+    rk_title_size: (v) => v + " px", glitch_center_size: (v) => v + " px", watermark_size: (v) => v + " px",
+    glitch_intensity: (v) => (v === 0 ? "mati" : v.toFixed(1) + "×"), glitch_edge: (v) => v.toFixed(2) + " s",
+    clip_volume: (v) => Math.round(v * 100) + "%", backsound_volume: (v) => Math.round(v * 100) + "%",
+    music_volume: (v) => Math.round(v * 100) + "%", watermark_opacity: (v) => Math.round(v * 100) + "%",
+  };
+  const INT_KEYS = ["font_size", "text_y", "watermark_size", "glitch_center_size", "rk_title_size", "rk_title_y"];
+  function bindSettings() {
+    document.querySelectorAll("[id^='s_']").forEach((el) => {
+      const k = el.id.slice(2);
+      if (!(k in state.settings)) return;
+      const v = state.settings[k];
+      if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+      showVal(k);
+      if (el.dataset.bound) return;
+      el.dataset.bound = "1";
+      el.addEventListener("input", () => {
+        let nv = el.type === "checkbox" ? el.checked : (el.type === "range" || el.type === "number") ? parseFloat(el.value) : el.value;
+        if (INT_KEYS.includes(k)) nv = Math.round(nv);
+        state.settings[k] = nv;
+        showVal(k); applyStageLook(); updateClipGain();
+        if (/gap|caption|rk_/.test(k)) renderClips();
+        save();
+      });
+    });
+  }
+  function showVal(k) { const el = $("v_" + k); if (el && VAL_FMT[k]) el.textContent = VAL_FMT[k](Number(state.settings[k])); }
+
+  $("tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    for (const x of $("tabs").children) x.classList.toggle("on", x === b);
+    document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.dataset.tab !== b.dataset.tab));
+  });
+  function setAspect(a) {
+    aspect = a;
+    for (const x of $("aspectSeg").children) x.classList.toggle("on", x.dataset.aspect === a);
+    applyStageLook();
+  }
+  $("aspectSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-aspect]"); if (b) setAspect(b.dataset.aspect); });
+
+  // ------------------------------------------------------------ stage (canvas)
+  const fitFor = (f) => (isRank() ? S().rk_fit : (S()["fit_" + f] || "fit"));
+  function gapStyleFor(f) {
+    if (isRank()) return "plain";
+    const st = S()["gap_style_" + f] || "plain";
+    return S().glitch_intensity > 0 ? st : "plain";
+  }
+  function applyStageLook() {
+    stage.className = "stage a" + aspect;
+    const r = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
+    if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
+  }
+  window.addEventListener("resize", applyStageLook);
+
+  function drawEditor() {
+    const c = sel();
+    const ctx = sc.getContext("2d");
+    FC.compose(ctx, sc.width, sc.height, {
+      tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
+      gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo,
+      rank: { clips: state.clips, index: Math.max(0, state.clips.indexOf(c)) },
+    });
+  }
+
+  // ------------------------------------------------------------ daftar klip
+  const rankOf = (i) => (S().rk_countdown ? state.clips.length - i : i + 1);
+  function totalDuration() {
+    const n = state.clips.length;
+    if (!n) return 0;
+    const sum = state.clips.reduce((a, c) => a + Math.max(0, c.out - c.in), 0);
+    if (isRank()) return sum + (n - 1 + (S().rk_gap_at_end ? 1 : 0)) * S().rk_gap_duration;
+    return sum + (n - 1 + (S().gap_at_start ? 1 : 0) + (S().gap_at_end ? 1 : 0)) * S().gap_duration;
+  }
+  function renderClips() {
+    const list = $("clipList");
+    list.innerHTML = "";
+    const n = state.clips.length;
+    $("addCard").classList.toggle("big-empty", n === 0);
+    const gd = isRank() ? S().rk_gap_duration : S().gap_duration;
+    const gapChip = () => {
+      const d = document.createElement("div");
+      d.className = "gap-chip";
+      d.innerHTML = `<span>jeda ${gd.toFixed(2)}s${isRank() ? "" : " · " + esc(S().caption)}</span>`;
+      return d;
+    };
+    if (n && !isRank() && S().gap_at_start) list.appendChild(gapChip());
+    state.clips.forEach((c, i) => {
+      if (i > 0 && gd > 0) list.appendChild(gapChip());
+      const m = mediaOf(c) || { name: "?" };
+      const el = document.createElement("div");
+      el.className = "clip" + (c.id === selId ? " sel" : "");
+      el.draggable = true; el.dataset.id = c.id;
+      const badge = isRank() ? `<span class="rank-badge">#${rankOf(i)}</span>` : `<span class="num">${i + 1}</span>`;
+      const sub = isRank() ? `<div class="lab ${c.label ? "" : "empty"}">${esc(c.label || "belum ada label")}</div>` : "";
+      el.innerHTML = `
+        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}</div>
+        <div class="meta">
+          <div class="name" title="${esc(m.name)}">${esc(m.name)}</div>
+          ${sub}
+          <div class="range">${fmt(c.in)} → ${fmt(c.out)} · <b>${(c.out - c.in).toFixed(1)}s</b></div>
+        </div>
+        <div class="acts">
+          <button data-act="up" title="Naikkan">↑</button>
+          <button data-act="down" title="Turunkan">↓</button>
+          <button data-act="dup" title="Duplikat">⧉</button>
+          <button data-act="del" class="del" title="Hapus">✕</button>
+        </div>`;
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-act]");
+        if (b) { e.stopPropagation(); clipAction(c.id, b.dataset.act); return; }
+        selectClip(c.id);
+      });
+      el.addEventListener("dragstart", (e) => { el.classList.add("dragging"); e.dataTransfer.setData("text/clip", c.id); });
+      el.addEventListener("dragend", () => el.classList.remove("dragging"));
+      el.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("text/clip")) { e.preventDefault(); el.classList.add("drop-before"); } });
+      el.addEventListener("dragleave", () => el.classList.remove("drop-before"));
+      el.addEventListener("drop", (e) => {
+        const from = e.dataTransfer.getData("text/clip");
+        el.classList.remove("drop-before");
+        if (!from) return;
+        e.preventDefault(); e.stopPropagation();
+        moveClipBefore(from, c.id);
+      });
+      list.appendChild(el);
+    });
+    if (n && ((isRank() && S().rk_gap_at_end && gd > 0) || (!isRank() && S().gap_at_end))) list.appendChild(gapChip());
+    list.ondragover = (e) => { if ([...e.dataTransfer.types].includes("text/clip")) e.preventDefault(); };
+    list.ondrop = (e) => { const from = e.dataTransfer.getData("text/clip"); if (from) { e.preventDefault(); moveClipBefore(from, null); } };
+    $("totalDur").textContent = n ? `${n} klip · ${fmt(totalDuration())}` : "";
+    updateClipText();
+  }
+  function moveClipBefore(fromId, beforeId) {
+    if (fromId === beforeId) return;
+    const i = state.clips.findIndex((c) => c.id === fromId);
+    const [c] = state.clips.splice(i, 1);
+    const j = beforeId ? state.clips.findIndex((x) => x.id === beforeId) : state.clips.length;
+    state.clips.splice(j, 0, c);
+    renderClips();
+  }
+  let lastDeleted = null;
+  function clipAction(id, act) {
+    const i = state.clips.findIndex((c) => c.id === id);
+    if (i < 0) return;
+    const c = state.clips[i];
+    if (act === "up" && i > 0) [state.clips[i - 1], state.clips[i]] = [state.clips[i], state.clips[i - 1]];
+    if (act === "down" && i < state.clips.length - 1) [state.clips[i + 1], state.clips[i]] = [state.clips[i], state.clips[i + 1]];
+    if (act === "dup") { const nc = { ...c, id: uid() }; state.clips.splice(i + 1, 0, nc); selId = nc.id; }
+    if (act === "del") {
+      state.clips.splice(i, 1);
+      lastDeleted = { clip: c, index: i };
+      if (selId === id) selId = (state.clips[i] || state.clips[i - 1] || {}).id || null;
+      undoToast();
+    }
+    renderClips();
+    selectClip(selId, act === "up" || act === "down");
+  }
+  function undoToast() {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = `Klip dihapus <button class="btn sm">Batalkan</button>`;
+    t.querySelector("button").onclick = () => {
+      if (!lastDeleted) return;
+      state.clips.splice(lastDeleted.index, 0, lastDeleted.clip);
+      selId = lastDeleted.clip.id; lastDeleted = null;
+      renderClips(); selectClip(selId); t.remove();
+    };
+    $("toasts").appendChild(t);
+    setTimeout(() => t.classList.add("out"), 5000);
+    setTimeout(() => t.remove(), 5500);
+  }
+
+  // ------------------------------------------------------------ teks per klip (ranking)
+  function updateClipText() {
+    const c = sel(), i = state.clips.indexOf(c);
+    $("clipText").classList.toggle("disabled", !c);
+    $("ctRank").textContent = c ? "#" + rankOf(i) : "#";
+    if (document.activeElement !== $("clipLabel")) $("clipLabel").value = c ? c.label || "" : "";
+    if (document.activeElement !== $("clipNote")) $("clipNote").value = c ? c.note || "" : "";
+  }
+  for (const [id, key] of [["clipLabel", "label"], ["clipNote", "note"]]) {
+    $(id).addEventListener("input", (e) => {
+      const c = sel(); if (!c) return;
+      c[key] = e.target.value;
+      const card = document.querySelector(`.clip[data-id="${c.id}"] .lab`);
+      if (card && key === "label") { card.textContent = c.label || "belum ada label"; card.classList.toggle("empty", !c.label); }
+    });
+  }
+
+  // ------------------------------------------------------------ editor
+  function selectClip(id, keepTime) {
+    if (seq) stopSequence();
+    selId = id;
+    const c = sel();
+    document.querySelectorAll(".clip").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+    $("trimUI").classList.toggle("disabled", !c);
+    $("stageEmpty").hidden = !!c;
+    updateClipText();
+    if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Editor"; return; }
+    const idx = state.clips.indexOf(c);
+    $("editorTitle").textContent = isRank() ? `Klip #${rankOf(idx)} · ${mediaOf(c)?.name || ""}` : `Klip ${idx + 1} · ${mediaOf(c)?.name || ""}`;
+    const src = mediaOf(c).url;
+    const setT = () => { if (!keepTime || video.currentTime < c.in || video.currentTime > c.out) video.currentTime = c.in; };
+    if (video.getAttribute("src") !== src) {
+      video.src = src;
+      video.addEventListener("loadedmetadata", () => { setT(); updateTrim(); }, { once: true });
+    } else setT();
+    video.pause();
+    applyStageLook(); updateTrim();
+  }
+  function mediaDur() { const m = mediaOf(sel()); return (isFinite(video.duration) && video.duration) || (m && m.duration) || 1; }
+  function updateTrim() {
+    const c = sel();
+    if (!c) return;
+    const D = mediaDur();
+    const pi = (c.in / D) * 100, po = (c.out / D) * 100;
+    $("trackRange").style.left = pi + "%";
+    $("trackRange").style.width = Math.max(0, po - pi) + "%";
+    $("handleIn").style.left = pi + "%";
+    $("handleOut").style.left = po + "%";
+    $("playhead").style.left = clamp((video.currentTime / D) * 100, 0, 100) + "%";
+    $("timeNow").textContent = fmt(video.currentTime);
+    $("timeDur").textContent = fmt(D);
+    if (document.activeElement !== $("inInput")) $("inInput").value = c.in.toFixed(2);
+    if (document.activeElement !== $("outInput")) $("outInput").value = c.out.toFixed(2);
+    $("clipLen").textContent = (c.out - c.in).toFixed(2) + "s";
+    $("btnPlay").textContent = video.paused ? "▶" : "❚❚";
+  }
+  function refreshCard() {
+    const c = sel(); if (!c) return;
+    const r = document.querySelector(`.clip[data-id="${c.id}"] .range`);
+    if (r) r.innerHTML = `${fmt(c.in)} → ${fmt(c.out)} · <b>${(c.out - c.in).toFixed(1)}s</b>`;
+    $("totalDur").textContent = `${state.clips.length} klip · ${fmt(totalDuration())}`;
+  }
+  function setIn(t) { const c = sel(); if (!c) return; c.in = snap(clamp(t, 0, Math.max(0, c.out - FRAME * 3))); updateTrim(); refreshCard(); }
+  function setOut(t) { const c = sel(); if (!c) return; c.out = snap(clamp(t, c.in + FRAME * 3, mediaDur())); updateTrim(); refreshCard(); }
+  function seek(t) { video.currentTime = clamp(t, 0, mediaDur()); updateTrim(); }
+  video.addEventListener("timeupdate", () => { if (!seq) updateTrim(); });
+
+  let playRangeStop = false;
+  (function loop() {
+    requestAnimationFrame(loop);
+    frameNo++;
+    if (seq) return;
+    const c = sel();
+    if (c && !video.paused) {
+      if ($("chkLoop").checked && video.currentTime >= c.out) video.currentTime = c.in;
+      if (playRangeStop && video.currentTime >= c.out) { video.pause(); playRangeStop = false; }
+      updateTrim();
+    }
+    drawEditor();
+  })();
+
+  function togglePlay() {
+    if (seq) { if (!seq.record) stopSequence(); return; }
+    const c = sel();
+    if (!c) return;
+    audio();
+    if (video.paused) {
+      if ($("chkLoop").checked && (video.currentTime < c.in || video.currentTime >= c.out)) video.currentTime = c.in;
+      video.play().catch(() => {});
+    } else video.pause();
+    updateTrim();
+  }
+  $("btnPlay").onclick = togglePlay;
+  $("btnPrevF").onclick = () => { video.pause(); seek(video.currentTime - FRAME); };
+  $("btnNextF").onclick = () => { video.pause(); seek(video.currentTime + FRAME); };
+  $("btnBack1s").onclick = () => seek(video.currentTime - 1);
+  $("btnFwd1s").onclick = () => seek(video.currentTime + 1);
+  $("btnSetIn").onclick = () => setIn(video.currentTime);
+  $("btnSetOut").onclick = () => setOut(video.currentTime);
+  $("inInput").onchange = (e) => setIn(parseFloat(e.target.value) || 0);
+  $("outInput").onchange = (e) => setOut(parseFloat(e.target.value) || 0);
+  $("btnPlayRange").onclick = () => { const c = sel(); if (!c) return; audio(); video.currentTime = c.in; playRangeStop = true; video.play().catch(() => {}); };
+  $("btnFull").onclick = () => { const c = sel(); if (!c) return; c.in = 0; c.out = snap(mediaDur()); updateTrim(); refreshCard(); };
+  $("btnSplitMoment").onclick = () => {
+    const c = sel(); if (!c) return;
+    const t = snap(video.currentTime);
+    const n = { id: uid(), media: c.media, in: t, out: snap(Math.min(mediaDur(), t + 3)), label: "", note: "" };
+    state.clips.splice(state.clips.indexOf(c) + 1, 0, n);
+    selId = n.id; renderClips(); selectClip(n.id, true);
+    toast("Klip baru dibuat dari video yang sama. Atur awal & akhirnya.");
+  };
+  (function trackDrag() {
+    const track = $("track");
+    let mode = null;
+    const tAt = (e) => clamp((e.clientX - track.getBoundingClientRect().left) / track.clientWidth, 0, 1) * mediaDur();
+    track.addEventListener("pointerdown", (e) => {
+      if (!sel() || seq) return;
+      mode = e.target.id === "handleIn" ? "in" : e.target.id === "handleOut" ? "out" : "seek";
+      track.setPointerCapture(e.pointerId);
+      if (mode === "seek") { video.pause(); seek(tAt(e)); }
+    });
+    track.addEventListener("pointermove", (e) => {
+      if (!mode) return;
+      const t = tAt(e);
+      if (mode === "in") { setIn(t); seek(sel().in); } else if (mode === "out") { setOut(t); seek(sel().out - FRAME); } else seek(t);
+    });
+    const end = () => { mode = null; };
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
+  })();
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input[type=text], input[type=number], select, textarea")) return;
+    if (seq && seq.record) return;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.code === "KeyI") setIn(video.currentTime);
+    else if (e.code === "KeyO") setOut(video.currentTime);
+    else if (e.code === "ArrowLeft") { e.preventDefault(); video.pause(); seek(video.currentTime - (e.shiftKey ? 1 : FRAME)); }
+    else if (e.code === "ArrowRight") { e.preventDefault(); video.pause(); seek(video.currentTime + (e.shiftKey ? 1 : FRAME)); }
+    else if (e.code === "Escape" && seq) stopSequence();
+  });
+
+  // ------------------------------------------------------------ pemutar urutan (pratinjau & export)
+  function buildSeq() {
+    const items = [];
+    if (isRank()) {
+      const gd = S().rk_gap_duration;
+      state.clips.forEach((c, i) => {
+        items.push({ clip: c, i });
+        if (gd > 0 && (i < state.clips.length - 1 || S().rk_gap_at_end)) items.push({ gap: true, i, dur: gd });
+      });
+      return items;
+    }
+    const gd = S().gap_duration;
+    if (S().gap_at_start) items.push({ gap: true, i: 0, dur: gd });
+    state.clips.forEach((c, i) => { if (i > 0) items.push({ gap: true, i: i - 1, dur: gd }); items.push({ clip: c, i }); });
+    if (S().gap_at_end) items.push({ gap: true, i: state.clips.length - 1, dur: gd });
+    return items;
+  }
+
+  // siapkan klip di elemen video: sumber + posisi awal
+  async function prepare(el, c) {
+    const src = mediaOf(c).url;
+    if (el.getAttribute("src") !== src) { el.src = src; if (el.readyState < 1) await wait(el, "loadedmetadata"); }
+    if (Math.abs(el.currentTime - c.in) > 0.02 || el.seeking) {
+      const p = wait(el, "seeked");
+      el.currentTime = c.in;
+      await p;
+    }
+    if (el.readyState < 2) await Promise.race([wait(el, "canplay"), new Promise((r) => setTimeout(r, 3000))]);
+  }
+
+  /* opts: { fmt, record, canvas } */
+  async function runSequence(opts) {
+    const items = buildSeq();
+    const s = {
+      items, k: -1, fmt: opts.fmt, record: opts.record, canvas: opts.canvas, cur: null, other: null,
+      gapLeft: 0, paused: false, stopped: false, last: performance.now(), done: null, music: null, elapsed: 0,
+      total: items.reduce((a, it) => a + (it.gap ? it.dur : it.clip.out - it.clip.in), 0),
+      ready: new Map(),
+    };
+    seq = s;
+    audio(); updateClipGain();
+    vA.pause(); vB.pause();
+    const bs = await backsoundBuffer().catch(() => null);
+    s.bs = bs;
+    // siapkan klip pertama
+    const firstClip = items.find((x) => x.clip);
+    s.cur = vA; s.other = vB;
+    await prepare(vA, firstClip.clip);
+    if (s.stopped) return;
+    s.ready.set(vA, firstClip.clip);
+    if (opts.record) startRecorder(s);
+    if (state.music && musicBuf) s.music = playBuffer(musicBuf, clamp(S().music_volume, 0, 2), true);
+    s.done = new Promise((r) => (s.resolve = r));
+    s.last = performance.now();
+    await enter(s, 0);
+    tick(s);
+    return s.done;
+  }
+
+  async function enter(s, k) {
+    s.k = k;
+    const it = s.items[k];
+    if (!it) return finish(s);
+    if (it.gap) {
+      s.gapLeft = it.dur;
+      if (s.cur && s.ready.get(s.cur) !== s.items.slice(k + 1).find((x) => x.clip)?.clip) { s.cur.pause(); s.ready.delete(s.cur); }
+      if (s.bs) playBuffer(s.bs, clamp(S().backsound_volume, 0, 2));
+      // siapkan klip berikutnya di elemen lain selama jeda
+      const nxt = s.items.slice(k + 1).find((x) => x.clip);
+      if (nxt) {
+        const el = s.ready.get(s.cur) === nxt.clip ? s.cur : s.other;
+        s.pending = prepare(el, nxt.clip).then(() => s.ready.set(el, nxt.clip));
+      }
+      return;
+    }
+    // klip: pastikan siap; kalau belum, jeda rekaman sampai siap
+    let el = [s.cur, s.other].find((e) => s.ready.get(e) === it.clip);
+    if (!el) {
+      setPaused(s, true, "Menyiapkan klip…");
+      if (s.pending) await s.pending.catch(() => {});
+      el = [s.cur, s.other].find((e) => s.ready.get(e) === it.clip);
+      if (!el) { el = s.other; await prepare(el, it.clip); s.ready.set(el, it.clip); }
+      if (s.stopped) return;
+      setPaused(s, false);
+    }
+    if (el !== s.cur) { s.other = s.cur; s.cur = el; }
+    s.other.pause();
+    s.ready.delete(s.other);
+    await el.play().catch(() => {});
+    // klip langsung berikutnya tanpa jeda: siapkan di elemen lain
+    const nxt = s.items[k + 1];
+    if (nxt && nxt.clip) { const o = s.other; s.pending = prepare(o, nxt.clip).then(() => s.ready.set(o, nxt.clip)); }
+    if (!s.record) {
+      selId = it.clip.id;
+      document.querySelectorAll(".clip").forEach((x) => x.classList.toggle("sel", x.dataset.id === it.clip.id));
+    }
+  }
+
+  function setPaused(s, p, msg) {
+    if (s.paused === p) return;
+    s.paused = p;
+    if (p) {
+      s.cur && s.cur.pause();
+      if (s.rec && s.rec.state === "recording") s.rec.pause();
+      if (AC) AC.suspend().catch(() => {});
+      if (msg && s.record) $("emMsg").textContent = msg;
+    } else {
+      if (AC) AC.resume().catch(() => {});
+      if (s.rec && s.rec.state === "paused") s.rec.resume();
+      const it = s.items[s.k];
+      if (it && it.clip && s.cur) s.cur.play().catch(() => {});
+      s.last = performance.now();
+      if (s.record) $("emMsg").textContent = "";
+    }
+  }
+
+  function tick(s) {
+    if (s.stopped || seq !== s) return;
+    requestAnimationFrame(() => tick(s));
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - s.last) / 1000);
+    s.last = now;
+    if (s.paused || s.entering) return;
+    const it = s.items[s.k];
+    if (!it) return;
+    let edge = 0, t = 0, clipDone = 0;
+    if (it.gap) {
+      s.gapLeft -= dt;
+      clipDone = it.dur - s.gapLeft;
+    } else {
+      const c = it.clip, el = s.cur;
+      t = el.currentTime;
+      clipDone = t - c.in;
+      if (!isRank() && gapStyleFor(s.fmt) !== "plain") {
+        const e = S().glitch_edge;
+        const prevGap = s.items[s.k - 1] && s.items[s.k - 1].gap, nextGap = s.items[s.k + 1] && s.items[s.k + 1].gap;
+        if ((prevGap && t < c.in + e) || (nextGap && t > c.out - e)) edge = 1;
+      }
+    }
+    draw(s, it, edge);
+    const before = s.items.slice(0, s.k).reduce((a, x) => a + (x.gap ? x.dur : x.clip.out - x.clip.in), 0);
+    s.elapsed = before + Math.max(0, clipDone);
+    if (s.record) progress(s);
+    else $("seqInfo").textContent = it.gap ? "jeda" : (isRank() ? `nomor ${rankOf(it.i)}` : `klip ${it.i + 1}/${state.clips.length}`);
+    const finished = it.gap ? s.gapLeft <= 0 : (!s.cur.seeking && (t >= it.clip.out - 0.008 || s.cur.ended));
+    if (finished) {
+      s.entering = true;
+      enter(s, s.k + 1).finally(() => { s.entering = false; s.last = performance.now(); });
+    }
+  }
+
+  function draw(s, it, edge) {
+    const cvs = s.canvas, ctx = cvs.getContext("2d");
+    FC.compose(ctx, cvs.width, cvs.height, {
+      tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
+      vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
+      rank: { clips: state.clips, index: it.i },
+    });
+    if (s.record && frameNo % 3 === 0) {
+      const p = $("emPreview");
+      p.getContext("2d").drawImage(cvs, 0, 0, p.width, p.height);
+    }
+  }
+
+  function finish(s) {
+    if (s.stopped) return;
+    s.stopped = true;
+    if (s.music) try { s.music.stop(); } catch (_) {}
+    vA.pause(); vB.pause();
+    if (s.rec && s.rec.state !== "inactive") s.rec.stop(); else s.resolve && s.resolve(null);
+  }
+
+  // ------------------------------------------------------------ pratinjau
+  $("btnSeq").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
+  async function startPreview() {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    video.pause();
+    $("btnSeq").textContent = "■ Stop"; $("btnSeq").classList.add("live");
+    $("seqBadge").hidden = false; $("trimUI").classList.add("disabled"); $("stageEmpty").hidden = true;
+    applyStageLook();
+    try { await runSequence({ fmt: aspect, record: false, canvas: sc }); }
+    catch (e) { toast("Pratinjau gagal: " + e.message, "err"); }
+    endPreviewUI();
+  }
+  function stopSequence() {
+    const s = seq;
+    if (!s) return;
+    if (s.paused) setPaused(s, false);
+    finish(s);
+  }
+  function endPreviewUI() {
+    seq = null;
+    if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+    $("btnSeq").textContent = "▶ Pratinjau"; $("btnSeq").classList.remove("live");
+    $("seqBadge").hidden = true;
+    selectClip(selId);
+  }
+
+  // ------------------------------------------------------------ export (rekam canvas)
+  function exportDims(f) {
+    const k = S().resolution === "1440" ? 4 / 3 : 1;
+    const [w, h] = f === "9x16" ? [1080, 1920] : [1920, 1080];
+    return [Math.round(w * k / 2) * 2, Math.round(h * k / 2) * 2];
+  }
+  function startRecorder(s) {
+    const stream = s.canvas.captureStream(60);
+    for (const tr of recDest.stream.getAudioTracks()) stream.addTrack(tr);
+    const k = S().resolution === "1440" ? 1.7 : 1;
+    const rec = new MediaRecorder(stream, { mimeType: MIME || undefined, videoBitsPerSecond: Math.round((BITRATE[S().quality] || BITRATE.terbaik) * k), audioBitsPerSecond: 256000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => s.resolve(s.cancelled ? null : new Blob(chunks, { type: (MIME || "video/webm").split(";")[0] }));
+    rec.start(1000);
+    s.rec = rec;
+  }
+  function progress(s) {
+    const p = s.total ? clamp(s.elapsed / s.total, 0, 1) : 0;
+    $("emBar").style.width = (p * 100).toFixed(1) + "%";
+    if (!s.paused) $("emMsg").textContent = `${fmt(s.elapsed)} / ${fmt(s.total)} · ${Math.round(p * 100)}%`;
+  }
+  document.addEventListener("visibilitychange", () => {
+    const s = seq;
+    if (!s || !s.record) return;
+    if (document.hidden) { setPaused(s, true); s.hiddenPause = true; }
+    else if (s.hiddenPause) { s.hiddenPause = false; setPaused(s, false); toast("Export dilanjutkan"); }
+  });
+
+  document.querySelectorAll(".btn.export").forEach((b) => {
+    b.onclick = () => startExport(b.dataset.format);
+  });
+  async function startExport(f) {
+    if (!canRecord) { toast("Browser ini belum bisa export. Pakai Chrome atau Edge terbaru.", "err"); return; }
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return; }
+    if (seq) stopSequence();
+    await new Promise((r) => setTimeout(r, 50));
+    video.pause();
+    await Ranking.loadFonts();
+    const [W, H] = exportDims(f);
+    const cvs = document.createElement("canvas");
+    cvs.width = W; cvs.height = H;
+    const pv = $("emPreview");
+    pv.width = f === "9x16" ? 216 : 384; pv.height = f === "9x16" ? 384 : 216;
+    const label = isRank() ? "Ranking Shorts 9:16" : f === "9x16" ? "9:16" : "16:9";
+    $("emTitle").textContent = "Merekam export " + label + "…";
+    $("emSub").textContent = `${W}×${H} · 60 fps · ${EXT.toUpperCase()}. Biarkan tab ini tetap terbuka sampai selesai.`;
+    $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
+    $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal";
+    $("expModal").hidden = false;
+    let blob = null;
+    try {
+      blob = await runSequence({ fmt: f, record: true, canvas: cvs });
+    } catch (e) {
+      $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err");
+    }
+    const s = seq;
+    seq = null;
+    if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+    if (s && s.cancelled) { $("expModal").hidden = true; toast("Export dibatalkan"); selectClip(selId); return; }
+    if (!blob) { $("emCancel").textContent = "Tutup"; selectClip(selId); return; }
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const name = `${isRank() ? "ranking" : "jeda"}_${f}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${EXT}`;
+    const r = { name, blob, url: URL.createObjectURL(blob) };
+    results.unshift(r);
+    renderResults();
+    $("emTitle").textContent = "Export selesai ✓";
+    $("emBar").style.width = "100%";
+    $("emMsg").textContent = `${name} · ${(blob.size / 1048576).toFixed(1)} MB`;
+    $("emSave").hidden = false; $("emPlay").hidden = false; $("emCancel").textContent = "Tutup";
+    $("emSave").onclick = () => saveBlob(blob, name);
+    $("emPlay").onclick = () => playResult(r);
+    toast("Export selesai. Klik “Simpan video”.", "ok");
+    selectClip(selId);
+  }
+  $("emCancel").onclick = () => {
+    const s = seq;
+    if (s && s.record) { s.cancelled = true; if (s.paused) setPaused(s, false); finish(s); return; }
+    $("expModal").hidden = true;
+  };
+  function playResult(r) {
+    const box = $("expModal").querySelector(".modal-box");
+    let v = box.querySelector("video.em-video");
+    if (!v) { v = document.createElement("video"); v.className = "em-preview em-video"; v.controls = true; v.playsInline = true; $("emPreview").replaceWith(v); }
+    v.src = r.url; v.play().catch(() => {});
+  }
+  function resetModalPreview() {
+    const v = document.querySelector("video.em-video");
+    if (v) { v.pause(); const c = document.createElement("canvas"); c.id = "emPreview"; c.className = "em-preview"; v.replaceWith(c); }
+  }
+  new MutationObserver(() => { if ($("expModal").hidden) resetModalPreview(); }).observe($("expModal"), { attributes: true, attributeFilter: ["hidden"] });
+
+  function renderResults() {
+    const ul = $("exportList");
+    $("resCount").textContent = results.length ? `(${results.length})` : "";
+    ul.innerHTML = results.length ? "" : `<li class="muted">Belum ada.</li>`;
+    for (const r of results) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span title="${esc(r.name)}">${esc(r.name)}</span><a href="#" data-a="play">Putar</a><a href="#" data-a="save">Simpan</a>`;
+      li.querySelector('[data-a="play"]').onclick = (e) => {
+        e.preventDefault();
+        $("emTitle").textContent = r.name; $("emSub").textContent = ""; $("emMsg").textContent = "";
+        $("emBar").style.width = "100%"; $("emSave").hidden = false; $("emPlay").hidden = true; $("emCancel").textContent = "Tutup";
+        $("emSave").onclick = () => saveBlob(r.blob, r.name);
+        $("expModal").hidden = false; playResult(r);
+      };
+      li.querySelector('[data-a="save"]').onclick = (e) => { e.preventDefault(); saveBlob(r.blob, r.name); };
+      ul.appendChild(li);
+    }
+    $("results").open = results.length > 0;
+  }
+
+  // ------------------------------------------------------------ tambah video
+  function thumbOf(url) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.muted = true; v.preload = "auto"; v.src = url;
+      const fail = () => resolve({ thumb: "", duration: 0, ok: false });
+      const to = setTimeout(fail, 15000);
+      v.onerror = () => { clearTimeout(to); fail(); };
+      v.onloadedmetadata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 3); };
+      v.onseeked = () => {
+        clearTimeout(to);
+        const c = document.createElement("canvas");
+        const w = 160, h = Math.round(160 * (v.videoHeight || 9) / (v.videoWidth || 16));
+        c.width = w; c.height = Math.max(1, h);
+        let thumb = "";
+        try { c.getContext("2d").drawImage(v, 0, 0, w, h); thumb = c.toDataURL("image/jpeg", 0.7); } catch (_) {}
+        resolve({ thumb, duration: v.duration || 0, ok: !!v.videoWidth });
+      };
+    });
+  }
+  async function addVideos(files) {
+    const vids = [...files].filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name));
+    if (!vids.length) { toast("File itu bukan video", "warn"); return; }
+    let last = null, ok = 0;
+    for (const f of vids) {
+      const row = document.createElement("div");
+      row.className = "upl"; row.innerHTML = `<span>${esc(f.name)}</span><div class="bar"><i style="width:60%"></i></div>`;
+      $("uploads").appendChild(row);
+      const url = URL.createObjectURL(f);
+      const info = await thumbOf(url);
+      row.remove();
+      if (!info.ok) {
+        URL.revokeObjectURL(url);
+        toast(`“${f.name}” tidak bisa diputar di browser ini (mungkin format HEVC). Coba Chrome/Edge terbaru, atau simpan ulang videonya sebagai MP4 H.264.`, "err");
+        continue;
+      }
+      const id = uid();
+      state.media[id] = { id, name: f.name, url, duration: info.duration, thumb: info.thumb };
+      const clip = { id: uid(), media: id, in: 0, out: snap(info.duration), label: "", note: "" };
+      state.clips.push(clip);
+      last = clip.id; ok++;
+      renderClips();
+    }
+    if (last) { selectClip(last); toast(`${ok} video ditambahkan`, "ok"); }
+  }
+  for (const id of ["fileInput", "fileInput2"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  window.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; $("dropOverlay").hidden = false; } });
+  window.addEventListener("dragleave", (e) => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $("dropOverlay").hidden = true; } });
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $("dropOverlay").hidden = true;
+    addVideos(e.dataTransfer.files);
+  });
+
+  // ------------------------------------------------------------ audio: backsound & musik
+  function renderAudioNames() {
+    $("bsName").textContent = state.backsound || "Bawaan";
+    $("musicName").textContent = state.music || "Tidak ada";
+  }
+  $("bsInput").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try { bsBuf = await decodeFile(f); state.backsound = f.name; renderAudioNames(); toast("Backsound diganti", "ok"); }
+    catch (_) { toast("File audio itu tidak bisa dibaca", "err"); }
+  };
+  $("btnBsReset").onclick = () => { bsBuf = null; state.backsound = null; renderAudioNames(); };
+  $("btnBsTest").onclick = async () => { audio(); const b = await backsoundBuffer().catch(() => null); playBuffer(b, clamp(S().backsound_volume, 0, 2)); };
+  $("musicInput").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try { musicBuf = await decodeFile(f); state.music = f.name; renderAudioNames(); toast("Musik latar ditambahkan", "ok"); }
+    catch (_) { toast("File audio itu tidak bisa dibaca", "err"); }
+  };
+  $("btnMusicRemove").onclick = () => { musicBuf = null; state.music = null; renderAudioNames(); };
+
+  $("btnReset").onclick = () => {
+    if (!confirm("Mulai proyek baru? Semua klip di daftar akan dihapus. Pengaturan teks tetap tersimpan.")) return;
+    if (seq) stopSequence();
+    for (const m of Object.values(state.media)) URL.revokeObjectURL(m.url);
+    state.media = {}; state.clips = []; selId = null;
+    renderClips(); selectClip(null);
+    toast("Proyek baru siap");
+  };
+  window.addEventListener("beforeunload", (e) => { if (state.clips.length || results.length) { e.preventDefault(); e.returnValue = ""; } });
+
+  // ------------------------------------------------------------ mulai
+  bindSettings(); applyTemplate(); renderClips(); renderAudioNames(); renderResults(); selectClip(null);
+  Ranking.loadFonts();
+  document.fonts && document.fonts.load('500 40px Montserrat').catch(() => {});
+  window.__fce = { state, startExport, results };
+})();
