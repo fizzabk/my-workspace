@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1217">
 <title>Football Core Editor</title>
 <meta name="claude:search" content="Editor video Football Core di browser: template jeda glitch dan Ranking Top 5, potong klip, export 9:16 / 16:9 60 fps tanpa install">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -178,7 +179,7 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
 .chk { display: flex; align-items: center; gap: 9px; margin: 9px 0; cursor: pointer; font-size: 13px; }
 .chk input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
 .chk.inline { margin: 0 0 0 auto; }
-.track { position: relative; height: 44px; margin: 14px 8px 12px; background: #0b0d11; border: 1px solid var(--line2);
+.track { touch-action: none; position: relative; height: 44px; margin: 14px 8px 12px; background: #0b0d11; border: 1px solid var(--line2);
   border-radius: 8px; cursor: pointer; touch-action: none; }
 .track-range { position: absolute; top: 0; bottom: 0; background: rgba(61,220,132,.2); border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
 .handle { position: absolute; top: -6px; bottom: -6px; width: 14px; margin-left: -7px; border-radius: 5px; cursor: ew-resize; z-index: 2;
@@ -287,6 +288,74 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
 .em-msg.err { color: #ffb3bb; }
 .em-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 .warn a { color: inherit; }
+
+/* ---------- tampilan HP */
+.mbar { display: none; }
+@media (hover: none) {
+  .clip .acts { opacity: 1; position: static; margin-top: 6px; background: none; gap: 6px; }
+  .clip .acts button { width: 38px; height: 34px; font-size: 15px; }
+  .clip { align-items: start; }
+}
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .topbar { position: static; padding: 10px 12px 8px; gap: 8px; flex-wrap: wrap; }
+  .brand { font-size: 16px; flex: 1; }
+  .top-actions label.btn, #btnSeq { display: none; }
+  .top-actions .btn { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+  .tpl-switch { order: 3; width: 100%; margin: 0; }
+  .tpl-switch button { flex: 1; padding: 7px 10px; }
+  .tpl-switch button b { font-size: 13px; }
+  .tpl-switch button small { font-size: 10.5px; }
+  .layout { display: flex; flex-direction: column; height: auto; padding: 8px; gap: 10px; }
+  .editor-panel { order: 1; overflow: visible; }
+  .clips-panel { order: 2; }
+  .side-panel { order: 3; overflow: visible; scroll-margin-top: 8px; }
+  .panel { border-radius: 14px; }
+  .panel-head { padding: 10px 12px; min-height: 46px; }
+  #editorTitle { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .stage-wrap { padding: 10px; gap: 10px; min-height: 0; flex-direction: column; }
+  .stage.a9x16 { height: auto; width: min(100%, calc(60vh * 9 / 16)); }
+  .stage.a16x9 { width: 100%; }
+  .clip-text { width: 100%; }
+  #trimUI { padding: 10px 12px 14px; }
+  .transport { flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .transport .time { width: 100%; text-align: center; order: -1; }
+  .transport .chk.inline { width: 100%; justify-content: center; }
+  .btn.icon { min-width: 48px; min-height: 44px; }
+  .btn.play { min-width: 64px; }
+  .track { height: 54px; touch-action: none; }
+  .handle { width: 24px; margin-left: -12px; }
+  .handle::after { left: 10px; }
+  .trim-row { flex-wrap: nowrap; }
+  .trim-box { flex-direction: column; align-items: stretch; gap: 4px; }
+  .trim-box input { width: 100%; font-size: 16px; }
+  .trim-box .btn { min-height: 40px; }
+  .quick-row .btn { flex: 1 1 auto; min-height: 40px; }
+  .keys-pop { display: none; }
+  .clip-scroll { max-height: none; }
+  .tab-body { overflow: visible; }
+  .tabs { position: sticky; top: 0; background: var(--panel); z-index: 2; }
+  .field input[type=text], .field select, .trim-box input { font-size: 16px; }
+  .field input[type=range] { height: 28px; }
+  .chk { min-height: 36px; }
+  .export-note { font-size: 12px; }
+  .toasts { bottom: calc(86px + env(safe-area-inset-bottom)); width: calc(100% - 24px); }
+  .toast { width: 100%; justify-content: space-between; padding: 8px 12px; font-size: 13px; }
+  .modal { align-items: flex-end; padding: 0; }
+  .modal-box { width: 100%; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .em-acts .btn { flex: 1; min-height: 46px; }
+  .em-preview { max-height: 40vh; }
+  .mbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: rgba(15,18,23,.96); border-top: 1px solid var(--line);
+    backdrop-filter: blur(8px); }
+  .mb-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px;
+    background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer; }
+  .mb-btn .mi { font-size: 18px; line-height: 1.1; }
+  .mb-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .mb-btn.accent { border-color: var(--accent); color: var(--accent); }
+  .mb-btn.live { border-color: var(--red); color: #ff8a95; }
+}
 
 </style>
 </head>
@@ -417,7 +486,7 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
 
   <!-- KANAN: export & pengaturan -->
   <section class="panel side-panel">
-    <div class="export-box">
+    <div class="export-box" id="exportBox">
       <div class="export-btns">
         <button id="exp9" class="btn export" data-format="9x16">
           <span class="ratio r916"></span><span><b id="exp9Label">Export 9:16</b><small id="exp9Sub">Shorts / Reels / TikTok · 60 fps</small></span>
@@ -626,6 +695,15 @@ kbd { background: var(--panel3); border: 1px solid var(--line2); border-bottom-w
     </div>
   </section>
 </main>
+
+<nav class="mbar" id="mbar" aria-label="Aksi cepat">
+  <label class="mb-btn primary"><span class="mi">＋</span><span>Video</span>
+    <input id="fileInput3" type="file" accept="video/*,.mp4,.mov,.webm,.mkv" multiple hidden>
+  </label>
+  <button class="mb-btn" id="mbPreview"><span class="mi">▶</span><span id="mbPreviewLabel">Pratinjau</span></button>
+  <button class="mb-btn" id="mbSettings"><span class="mi">⚙</span><span>Atur</span></button>
+  <button class="mb-btn accent" id="mbExport"><span class="mi">⬇</span><span>Export</span></button>
+</nav>
 
 <div id="dropOverlay" class="drop-overlay" hidden><div>Lepaskan video di sini</div></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
@@ -1101,6 +1179,8 @@ window.FC = (() => {
   function loadSettings() {
     try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch (_) { return { ...DEFAULTS }; }
   }
+  const IS_PHONE = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)").matches;
+  if (IS_PHONE && !localStorage.getItem(STORE)) { DEFAULTS.quality = "tinggi"; DEFAULTS.resolution = "1080"; }
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
   const results = [];
@@ -1123,6 +1203,7 @@ window.FC = (() => {
   function toast(msg, kind = "") {
     const t = document.createElement("div");
     t.className = "toast " + kind; t.textContent = msg;
+    if (IS_PHONE) for (const o of [...$("toasts").children]) o.remove(); // di HP cukup satu pesan
     $("toasts").appendChild(t);
     setTimeout(() => t.classList.add("out"), 3800);
     setTimeout(() => t.remove(), 4300);
@@ -1292,11 +1373,16 @@ window.FC = (() => {
     const r = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
     if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
+    dirty = true;
   }
   window.addEventListener("resize", applyStageLook);
 
+  let dirty = true;
+  const markDirty = () => { dirty = true; };
   function drawEditor() {
     const c = sel();
+    if (!dirty && video.paused && !video.seeking && frameNo % 20) return;
+    dirty = false;
     const ctx = sc.getContext("2d");
     FC.compose(ctx, sc.width, sc.height, {
       tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
@@ -1478,6 +1564,10 @@ window.FC = (() => {
   function setOut(t) { const c = sel(); if (!c) return; c.out = snap(clamp(t, c.in + FRAME * 3, mediaDur())); updateTrim(); refreshCard(); }
   function seek(t) { video.currentTime = clamp(t, 0, mediaDur()); updateTrim(); }
   video.addEventListener("timeupdate", () => { if (!seq) updateTrim(); });
+  for (const ev of ["seeked", "loadeddata"]) video.addEventListener(ev, markDirty);
+  document.addEventListener("input", markDirty, true);
+  document.addEventListener("click", markDirty, true);
+  if (document.fonts) document.fonts.addEventListener("loadingdone", markDirty);
 
   let playRangeStop = false;
   (function loop() {
@@ -1581,6 +1671,24 @@ window.FC = (() => {
       await p;
     }
     if (el.readyState < 2) await Promise.race([wait(el, "canplay"), new Promise((r) => setTimeout(r, 3000))]);
+  }
+
+  // HP: video hanya boleh diputar dari sentuhan langsung, jadi "buka" kedua video saat tombol ditekan
+  function unlockVideos() {
+    const first = state.clips[0];
+    for (const v of [vA, vB]) {
+      if (!v.getAttribute("src") && first) v.src = mediaOf(first).url;
+      if (!v.getAttribute("src")) continue;
+      const p = v.play();
+      if (p) p.then(() => { if (!seq || seq.k < 0) v.pause(); }).catch(() => {});
+    }
+  }
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (_) {}
   }
 
   /* opts: { fmt, record, canvas } */
@@ -1729,6 +1837,8 @@ window.FC = (() => {
   $("btnSeq").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
   async function startPreview() {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    audio(); unlockVideos();
+    setPreviewLabels(true);
     video.pause();
     $("btnSeq").textContent = "■ Stop"; $("btnSeq").classList.add("live");
     $("seqBadge").hidden = false; $("trimUI").classList.add("disabled"); $("stageEmpty").hidden = true;
@@ -1736,6 +1846,11 @@ window.FC = (() => {
     try { await runSequence({ fmt: aspect, record: false, canvas: sc }); }
     catch (e) { toast("Pratinjau gagal: " + e.message, "err"); }
     endPreviewUI();
+  }
+  function setPreviewLabels(on) {
+    $("mbPreviewLabel").textContent = on ? "Stop" : "Pratinjau";
+    $("mbPreview").querySelector(".mi").textContent = on ? "■" : "▶";
+    $("mbPreview").classList.toggle("live", on);
   }
   function stopSequence() {
     const s = seq;
@@ -1747,6 +1862,7 @@ window.FC = (() => {
     seq = null;
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
     $("btnSeq").textContent = "▶ Pratinjau"; $("btnSeq").classList.remove("live");
+    setPreviewLabels(false);
     $("seqBadge").hidden = true;
     selectClip(selId);
   }
@@ -1777,7 +1893,7 @@ window.FC = (() => {
     const s = seq;
     if (!s || !s.record) return;
     if (document.hidden) { setPaused(s, true); s.hiddenPause = true; }
-    else if (s.hiddenPause) { s.hiddenPause = false; setPaused(s, false); toast("Export dilanjutkan"); }
+    else if (s.hiddenPause) { s.hiddenPause = false; keepAwake(true); setPaused(s, false); toast("Export dilanjutkan"); }
   });
 
   document.querySelectorAll(".btn.export").forEach((b) => {
@@ -1788,6 +1904,7 @@ window.FC = (() => {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
     if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return; }
     if (seq) stopSequence();
+    audio(); unlockVideos();
     await new Promise((r) => setTimeout(r, 50));
     video.pause();
     await Ranking.loadFonts();
@@ -1802,12 +1919,14 @@ window.FC = (() => {
     $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
     $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal";
     $("expModal").hidden = false;
+    keepAwake(true);
     let blob = null;
     try {
       blob = await runSequence({ fmt: f, record: true, canvas: cvs });
     } catch (e) {
       $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err");
     }
+    keepAwake(false);
     const s = seq;
     seq = null;
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
@@ -1909,7 +2028,13 @@ window.FC = (() => {
     }
     if (last) { selectClip(last); toast(`${ok} video ditambahkan`, "ok"); }
   }
-  for (const id of ["fileInput", "fileInput2"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
+  $("mbPreview").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
+  $("mbSettings").onclick = () => $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("mbExport").onclick = () => {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    $("exportBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  for (const id of ["fileInput", "fileInput2", "fileInput3"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
   let dragDepth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
   window.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; $("dropOverlay").hidden = false; } });

@@ -26,6 +26,8 @@
   function loadSettings() {
     try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch (_) { return { ...DEFAULTS }; }
   }
+  const IS_PHONE = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)").matches;
+  if (IS_PHONE && !localStorage.getItem(STORE)) { DEFAULTS.quality = "tinggi"; DEFAULTS.resolution = "1080"; }
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
   const results = [];
@@ -48,6 +50,7 @@
   function toast(msg, kind = "") {
     const t = document.createElement("div");
     t.className = "toast " + kind; t.textContent = msg;
+    if (IS_PHONE) for (const o of [...$("toasts").children]) o.remove(); // di HP cukup satu pesan
     $("toasts").appendChild(t);
     setTimeout(() => t.classList.add("out"), 3800);
     setTimeout(() => t.remove(), 4300);
@@ -217,11 +220,16 @@
     const r = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
     if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
+    dirty = true;
   }
   window.addEventListener("resize", applyStageLook);
 
+  let dirty = true;
+  const markDirty = () => { dirty = true; };
   function drawEditor() {
     const c = sel();
+    if (!dirty && video.paused && !video.seeking && frameNo % 20) return;
+    dirty = false;
     const ctx = sc.getContext("2d");
     FC.compose(ctx, sc.width, sc.height, {
       tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
@@ -403,6 +411,10 @@
   function setOut(t) { const c = sel(); if (!c) return; c.out = snap(clamp(t, c.in + FRAME * 3, mediaDur())); updateTrim(); refreshCard(); }
   function seek(t) { video.currentTime = clamp(t, 0, mediaDur()); updateTrim(); }
   video.addEventListener("timeupdate", () => { if (!seq) updateTrim(); });
+  for (const ev of ["seeked", "loadeddata"]) video.addEventListener(ev, markDirty);
+  document.addEventListener("input", markDirty, true);
+  document.addEventListener("click", markDirty, true);
+  if (document.fonts) document.fonts.addEventListener("loadingdone", markDirty);
 
   let playRangeStop = false;
   (function loop() {
@@ -506,6 +518,24 @@
       await p;
     }
     if (el.readyState < 2) await Promise.race([wait(el, "canplay"), new Promise((r) => setTimeout(r, 3000))]);
+  }
+
+  // HP: video hanya boleh diputar dari sentuhan langsung, jadi "buka" kedua video saat tombol ditekan
+  function unlockVideos() {
+    const first = state.clips[0];
+    for (const v of [vA, vB]) {
+      if (!v.getAttribute("src") && first) v.src = mediaOf(first).url;
+      if (!v.getAttribute("src")) continue;
+      const p = v.play();
+      if (p) p.then(() => { if (!seq || seq.k < 0) v.pause(); }).catch(() => {});
+    }
+  }
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (_) {}
   }
 
   /* opts: { fmt, record, canvas } */
@@ -654,6 +684,8 @@
   $("btnSeq").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
   async function startPreview() {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    audio(); unlockVideos();
+    setPreviewLabels(true);
     video.pause();
     $("btnSeq").textContent = "■ Stop"; $("btnSeq").classList.add("live");
     $("seqBadge").hidden = false; $("trimUI").classList.add("disabled"); $("stageEmpty").hidden = true;
@@ -661,6 +693,11 @@
     try { await runSequence({ fmt: aspect, record: false, canvas: sc }); }
     catch (e) { toast("Pratinjau gagal: " + e.message, "err"); }
     endPreviewUI();
+  }
+  function setPreviewLabels(on) {
+    $("mbPreviewLabel").textContent = on ? "Stop" : "Pratinjau";
+    $("mbPreview").querySelector(".mi").textContent = on ? "■" : "▶";
+    $("mbPreview").classList.toggle("live", on);
   }
   function stopSequence() {
     const s = seq;
@@ -672,6 +709,7 @@
     seq = null;
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
     $("btnSeq").textContent = "▶ Pratinjau"; $("btnSeq").classList.remove("live");
+    setPreviewLabels(false);
     $("seqBadge").hidden = true;
     selectClip(selId);
   }
@@ -702,7 +740,7 @@
     const s = seq;
     if (!s || !s.record) return;
     if (document.hidden) { setPaused(s, true); s.hiddenPause = true; }
-    else if (s.hiddenPause) { s.hiddenPause = false; setPaused(s, false); toast("Export dilanjutkan"); }
+    else if (s.hiddenPause) { s.hiddenPause = false; keepAwake(true); setPaused(s, false); toast("Export dilanjutkan"); }
   });
 
   document.querySelectorAll(".btn.export").forEach((b) => {
@@ -713,6 +751,7 @@
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
     if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return; }
     if (seq) stopSequence();
+    audio(); unlockVideos();
     await new Promise((r) => setTimeout(r, 50));
     video.pause();
     await Ranking.loadFonts();
@@ -727,12 +766,14 @@
     $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
     $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal";
     $("expModal").hidden = false;
+    keepAwake(true);
     let blob = null;
     try {
       blob = await runSequence({ fmt: f, record: true, canvas: cvs });
     } catch (e) {
       $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err");
     }
+    keepAwake(false);
     const s = seq;
     seq = null;
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
@@ -834,7 +875,13 @@
     }
     if (last) { selectClip(last); toast(`${ok} video ditambahkan`, "ok"); }
   }
-  for (const id of ["fileInput", "fileInput2"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
+  $("mbPreview").onclick = () => (seq ? (seq.record ? null : stopSequence()) : startPreview());
+  $("mbSettings").onclick = () => $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("mbExport").onclick = () => {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    $("exportBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  for (const id of ["fileInput", "fileInput2", "fileInput3"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
   let dragDepth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
   window.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; $("dropOverlay").hidden = false; } });
