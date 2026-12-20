@@ -287,6 +287,7 @@
     list.innerHTML = "";
     const n = state.clips.length;
     $("addCard").classList.toggle("big-empty", n === 0);
+    document.body.classList.toggle("no-clips", n === 0);
     const gd = isRank() ? S().rk_gap_duration : S().gap_duration;
     const gapChip = () => {
       const d = document.createElement("div");
@@ -407,7 +408,7 @@
     $("trimUI").classList.toggle("disabled", !c);
     $("stageEmpty").hidden = !!c;
     updateClipText(); updateFxUI(); updateBrushUI();
-    if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Editor"; return; }
+    if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Potong & edit"; return; }
     const idx = state.clips.indexOf(c);
     $("editorTitle").textContent = isRank() ? `Klip #${rankOf(idx)} · ${mediaOf(c)?.name || ""}` : `Klip ${idx + 1} · ${mediaOf(c)?.name || ""}`;
     const src = mediaOf(c).url;
@@ -519,6 +520,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input[type=text], input[type=number], select, textarea")) return;
     if (seq && seq.record) return;
+    if (document.querySelector(".modal:not([hidden])") || !$("fsView").hidden) return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     else if (e.code === "KeyI") setIn(video.currentTime);
     else if (e.code === "KeyO") setOut(video.currentTime);
@@ -795,8 +797,22 @@
     else if (s.hiddenPause) { s.hiddenPause = false; keepAwake(true); setPaused(s, false); toast("Export dilanjutkan"); }
   });
 
+  // jendela pilih format export
+  function openExportMenu() {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    if (seq && !seq.record) stopSequence();
+    if (paintMode) setPaint(false);
+    $("exSub").textContent = `${state.clips.length} klip · ${isRank() ? "template Ranking" : "template Jeda Football Core"} · 60 fps`;
+    updateLoopUI(); renderResults();
+    $("exportModal").hidden = false;
+  }
+  function closeExportMenu() { $("exportModal").hidden = true; }
+  $("btnExport").onclick = openExportMenu;
+  $("exClose").onclick = closeExportMenu;
+  $("exportModal").addEventListener("click", (e) => { if (e.target.id === "exportModal") closeExportMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !$("exportModal").hidden) { closeExportMenu(); e.stopPropagation(); } }, true);
   document.querySelectorAll(".btn.export").forEach((b) => {
-    b.onclick = () => (b.dataset.format === "16x9" && !isRank() ? openSplit() : startExport(b.dataset.format));
+    b.onclick = () => { closeExportMenu(); (b.dataset.format === "16x9" && !isRank() ? openSplit() : startExport(b.dataset.format)); };
   });
 
   // ---- bagian bersama: siapkan, rekam satu video, beri nama, catatan kualitas
@@ -1265,10 +1281,10 @@
   $("fsClose").onclick = closeFs;
   $("fsPlay").onclick = () => { audio(); unlockVideos(); playFs(); };
   $("fsSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b && b.dataset.f !== fsFmt) { fsFmt = b.dataset.f; playFs(); } });
-  $("fsExport").onclick = async () => { const f = fsFmt; await closeFs(); startExport(f); };
+  $("fsExport").onclick = async () => { const f = fsFmt; await closeFs(); (f === "16x9" && !isRank() ? openSplit() : startExport(f)); };
   document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !fsView.hidden) closeFs(); }, true);
   $("btnFs").onclick = () => openFs(aspect);
-  $("btnFs2").onclick = () => openFs(aspect);
+  $("btnFs2").onclick = () => { closeExportMenu(); openFs(aspect); };
 
   // ------------------------------------------------------------ tambah video
   function thumbOf(url) {
@@ -1317,10 +1333,7 @@
   }
   $("mbPreview").onclick = () => openFs(aspect);
   $("mbSettings").onclick = () => $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
-  $("mbExport").onclick = () => {
-    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
-    $("exportBox").scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  $("mbExport").onclick = openExportMenu;
   for (const id of ["fileInput", "fileInput2", "fileInput3"]) $(id).onchange = (e) => { addVideos(e.target.files); e.target.value = ""; };
   let dragDepth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
