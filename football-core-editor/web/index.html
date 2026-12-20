@@ -482,6 +482,47 @@
   </div>
 </div>
 
+<div id="splitModal" class="modal" hidden>
+  <div class="modal-box split-box" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+    <h2 id="spTitle">Export video long 16:9</h2>
+    <p class="muted">Mau sekalian dipecah jadi konten Shorts 9:16?</p>
+    <div class="sp-modes">
+      <label class="sp-mode"><input type="radio" name="spMode" value="long"><span><b>Video long saja</b><small>Satu video 16:9 berisi semua klip.</small></span></label>
+      <label class="sp-mode"><input type="radio" name="spMode" value="both"><span><b>Video long + Shorts</b><small>Video 16:9, ditambah beberapa Shorts 9:16 dari klip yang sama.</small></span></label>
+      <label class="sp-mode"><input type="radio" name="spMode" value="short"><span><b>Shorts saja</b><small>Hanya Shorts 9:16, tanpa video long.</small></span></label>
+    </div>
+    <div id="spShorts" class="sp-shorts">
+      <div class="two-eq">
+        <label class="field">Durasi maksimal per Short
+          <select id="spMaxSec">
+            <option value="20">± 20 detik</option>
+            <option value="30">± 30 detik</option>
+            <option value="45">± 45 detik</option>
+            <option value="60">± 60 detik</option>
+          </select>
+        </label>
+        <label class="field">Klip per Short maksimal
+          <select id="spMaxClips">
+            <option value="3">3 klip</option>
+            <option value="4">4 klip</option>
+            <option value="5">5 klip</option>
+            <option value="6">6 klip</option>
+            <option value="8">8 klip</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk"><input id="spLoop" type="checkbox"> 🔁 Loop mulus di setiap Short</label>
+      <p class="hint">Klip dibagi berurutan. Short baru dimulai kalau durasi atau jumlah klipnya sudah mencapai batas. Gaya Shorts mengikuti pengaturan 9:16 (teks hanya saat jeda).</p>
+      <ul id="spList" class="sp-list"></ul>
+    </div>
+    <p id="spSummary" class="hint"></p>
+    <div class="em-acts">
+      <button id="spCancel" class="btn ghost">Batal</button>
+      <button id="spGo" class="btn primary">⬇ Mulai export</button>
+    </div>
+  </div>
+</div>
+
 <div id="expModal" class="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="emTitle">
     <h2 id="emTitle">Merekam export…</h2>
@@ -489,6 +530,7 @@
     <canvas id="emPreview" class="em-preview"></canvas>
     <div class="bar big"><i id="emBar"></i></div>
     <p id="emMsg" class="em-msg"></p>
+    <ul id="emList" class="em-list" hidden></ul>
     <div class="em-acts">
       <button id="emSave" class="btn primary" hidden>⬇ Simpan video</button>
       <button id="emPlay" class="btn" hidden>▶ Putar hasil</button>

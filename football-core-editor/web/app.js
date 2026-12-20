@@ -20,7 +20,7 @@
     rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
-    loop_end: false, loop_seconds: 2,
+    loop_end: false, loop_seconds: 2, split_mode: "long", split_max_sec: 30, split_max_clips: 6,
   };
   const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
 
@@ -796,59 +796,175 @@
   });
 
   document.querySelectorAll(".btn.export").forEach((b) => {
-    b.onclick = () => startExport(b.dataset.format);
+    b.onclick = () => (b.dataset.format === "16x9" && !isRank() ? openSplit() : startExport(b.dataset.format));
   });
-  async function startExport(f) {
-    if (!canRecord) { toast("Browser ini belum bisa export. Pakai Chrome atau Edge terbaru.", "err"); return; }
-    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
-    if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return; }
+
+  // ---- bagian bersama: siapkan, rekam satu video, beri nama, catatan kualitas
+  async function prepExport() {
+    if (!canRecord) { toast("Browser ini belum bisa export. Pakai Chrome atau Edge terbaru.", "err"); return false; }
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return false; }
+    if (isRank() && state.clips.length > 10) { toast("Template Ranking maksimal 10 klip", "warn"); return false; }
     if (seq) stopSequence();
     if (paintMode) setPaint(false);
     audio(); unlockVideos();
     await new Promise((r) => setTimeout(r, 50));
     video.pause();
     await Ranking.loadFonts();
+    $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
+    $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal"; $("emList").hidden = true;
+    $("expModal").hidden = false;
+    keepAwake(true);
+    return true;
+  }
+  function withClips(clips, fn) { const keep = state.clips; state.clips = clips; try { return fn(); } finally { state.clips = keep; } }
+  async function recordOne(f, clips, title) {
     const [W, H] = exportDims(f);
     const cvs = document.createElement("canvas");
     cvs.width = W; cvs.height = H;
-    const pv = $("emPreview");
+    let pv = $("emPreview");
+    if (!pv) { resetModalPreview(); pv = $("emPreview"); }
     pv.width = f === "9x16" ? 216 : 384; pv.height = f === "9x16" ? 384 : 216;
-    const label = isRank() ? "Ranking Shorts 9:16" : f === "9x16" ? "9:16" : "16:9";
-    $("emTitle").textContent = "Merekam export " + label + "…";
+    $("emTitle").textContent = title;
     $("emSub").textContent = `${W}×${H} · 60 fps · ${EXT.toUpperCase()}. Biarkan tab ini tetap terbuka sampai selesai.`;
-    $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
-    $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal";
-    $("expModal").hidden = false;
-    keepAwake(true);
-    let blob = null;
-    try {
-      blob = await runSequence({ fmt: f, record: true, canvas: cvs });
-    } catch (e) {
-      $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err");
-    }
-    keepAwake(false);
-    const s = seq;
-    seq = null;
+    $("emBar").style.width = "0";
+    const keep = state.clips;
+    state.clips = clips;
+    let blob = null, s = null;
+    try { blob = await runSequence({ fmt: f, record: true, canvas: cvs }); }
+    catch (e) { $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err"); }
+    finally { s = seq; seq = null; state.clips = keep; }
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+    return { blob, s };
+  }
+  function stamp() { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; }
+  function fpsNote(s) {
+    const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
+    return fps >= 55 ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
+      : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`;
+  }
+
+  async function startExport(f) {
+    if (!(await prepExport())) return;
+    const label = isRank() ? "Ranking Shorts 9:16" : f === "9x16" ? "9:16" : "16:9";
+    const { blob, s } = await recordOne(f, state.clips, "Merekam export " + label + "…");
+    keepAwake(false);
     if (s && s.cancelled) { $("expModal").hidden = true; toast("Export dibatalkan"); selectClip(selId); return; }
     if (!blob) { $("emCancel").textContent = "Tutup"; selectClip(selId); return; }
-    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
-    const name = `${isRank() ? "ranking" : "jeda"}_${f}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${EXT}`;
+    const name = `${isRank() ? "ranking" : "jeda"}_${f}_${stamp()}.${EXT}`;
     const r = { name, blob, url: URL.createObjectURL(blob) };
     results.unshift(r);
     renderResults();
     $("emTitle").textContent = "Export selesai ✓";
     $("emBar").style.width = "100%";
-    const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
     const mbps = s && s.total ? (blob.size * 8 / s.total / 1e6) : 0;
-    $("emMsg").innerHTML = `${esc(name)} · ${(blob.size / 1048576).toFixed(1)} MB · ${mbps.toFixed(0)} Mbps<br>` + (fps >= 55
-      ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
-      : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`);
+    $("emMsg").innerHTML = `${esc(name)} · ${(blob.size / 1048576).toFixed(1)} MB · ${mbps.toFixed(0)} Mbps<br>` + fpsNote(s);
     $("emSave").hidden = false; $("emPlay").hidden = false; $("emCancel").textContent = "Tutup";
+    $("emSave").textContent = "⬇ Simpan video";
     $("emSave").onclick = () => saveBlob(blob, name);
     $("emPlay").onclick = () => playResult(r);
     toast("Export selesai. Klik “Simpan video”.", "ok");
     selectClip(selId);
+  }
+
+  // ---- export long 16:9 + pecah jadi Shorts 9:16
+  function planShorts(maxSec, maxClips) {
+    const groups = [];
+    let cur = [];
+    const durOf = (g) => withClips(g, () => buildSeq("9x16").reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0));
+    for (const c of state.clips) {
+      let cc = c;
+      if (lenOf(c) > maxSec) cc = { ...c, out: c.in + maxSec * speedOf(c), _src: c, _trimmed: true };
+      if (cur.length && (cur.length >= maxClips || durOf([...cur, cc]) > maxSec + 0.05)) { groups.push(cur); cur = []; }
+      cur.push(cc);
+    }
+    if (cur.length) groups.push(cur);
+    // ratakan: hindari Short terakhir yang terlalu sedikit klipnya (mis. 3+3+1 jadi 3+2+2)
+    const k = groups.length, all = groups.flat();
+    if (k > 1) {
+      const even = [];
+      let at = 0;
+      for (let g = 0; g < k; g++) { const size = Math.floor(all.length / k) + (g < all.length % k ? 1 : 0); even.push(all.slice(at, at + size)); at += size; }
+      if (even.every((g) => g.length <= maxClips && (g.length === 1 || durOf(g) <= maxSec + 0.05))) groups.splice(0, k, ...even);
+    }
+    return groups.map((g) => ({ clips: g, dur: durOf(g), first: state.clips.indexOf(g[0]._src || g[0]) + 1, last: state.clips.indexOf(g[g.length - 1]._src || g[g.length - 1]) + 1, trimmed: g.some((x) => x._trimmed) }));
+  }
+  function splitMode() { return document.querySelector('input[name="spMode"]:checked').value; }
+  function renderSplit() {
+    const mode = splitMode();
+    S().split_mode = mode; S().split_max_sec = parseFloat($("spMaxSec").value); S().split_max_clips = parseInt($("spMaxClips").value, 10);
+    S().loop_end = $("spLoop").checked; $("s_loop_end").checked = S().loop_end; updateLoopUI();
+    save();
+    $("spShorts").hidden = mode === "long";
+    const plan = planShorts(S().split_max_sec, S().split_max_clips);
+    const ul = $("spList");
+    ul.innerHTML = "";
+    plan.forEach((g, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<b>Short ${i + 1}</b><span>klip ${g.first}${g.last !== g.first ? "–" + g.last : ""} · ${g.clips.length} klip</span><span class="${g.dur > 60 ? "warn-txt" : ""}">${fmt(g.dur)}</span>` +
+        (g.trimmed ? `<small class="warn-txt">klip dipotong supaya tidak lebih dari ${S().split_max_sec} detik</small>` : "");
+      ul.appendChild(li);
+    });
+    const n = (mode !== "short" ? 1 : 0) + (mode !== "long" ? plan.length : 0);
+    const secs = (mode !== "short" ? withClips(state.clips, () => buildSeq("16x9").reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0)) : 0) + (mode !== "long" ? plan.reduce((a, g) => a + g.dur, 0) : 0);
+    $("spSummary").textContent = `${n} video akan dibuat. Perkiraan waktu export: sekitar ${fmt(secs)}${n > 1 ? " (direkam satu per satu)" : ""}.`;
+    $("spGo").textContent = n > 1 ? `⬇ Mulai export ${n} video` : "⬇ Mulai export";
+    return plan;
+  }
+  function openSplit() {
+    if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
+    const m = S().split_mode || "long";
+    document.querySelector(`input[name="spMode"][value="${m}"]`).checked = true;
+    $("spMaxSec").value = String(S().split_max_sec || 30);
+    $("spMaxClips").value = String(S().split_max_clips || 6);
+    $("spLoop").checked = !!S().loop_end;
+    renderSplit();
+    $("splitModal").hidden = false;
+  }
+  $("splitModal").addEventListener("input", renderSplit);
+  $("spCancel").onclick = () => { $("splitModal").hidden = true; };
+  $("spGo").onclick = async () => {
+    const mode = splitMode(), plan = renderSplit();
+    $("splitModal").hidden = true;
+    const jobs = [];
+    if (mode !== "short") jobs.push({ f: "16x9", clips: state.clips, name: `jeda_16x9_${stamp()}`, title: "Video long 16:9" });
+    if (mode !== "long") plan.forEach((g, i) => jobs.push({ f: "9x16", clips: g.clips, name: `short_${String(i + 1).padStart(2, "0")}_9x16_${stamp()}`, title: `Short ${i + 1} dari ${plan.length} (9:16)` }));
+    if (jobs.length === 1 && mode === "long") return startExport("16x9");
+    exportBatch(jobs);
+  };
+  async function exportBatch(jobs) {
+    if (!(await prepExport())) return;
+    const done = [];
+    let cancelled = false, lastS = null;
+    for (let k = 0; k < jobs.length; k++) {
+      const j = jobs[k];
+      $("emMsg").textContent = "Menyiapkan…";
+      const { blob, s } = await recordOne(j.f, j.clips, `Merekam ${j.title} · video ${k + 1}/${jobs.length}…`);
+      lastS = s;
+      if (s && s.cancelled) { cancelled = true; break; }
+      if (!blob) break;
+      const r = { name: `${j.name}.${EXT}`, blob, url: URL.createObjectURL(blob), title: j.title };
+      done.push(r); results.unshift(r); renderResults();
+    }
+    keepAwake(false);
+    selectClip(selId);
+    if (!done.length) { if (cancelled) { $("expModal").hidden = true; toast("Export dibatalkan"); } else $("emCancel").textContent = "Tutup"; return; }
+    $("emTitle").textContent = cancelled ? `Export dihentikan: ${done.length} dari ${jobs.length} video selesai` : `Selesai: ${done.length} video ✓`;
+    $("emSub").textContent = "Simpan satu per satu, atau sekaligus. Browser bisa meminta izin untuk setiap file.";
+    $("emBar").style.width = "100%";
+    $("emMsg").innerHTML = fpsNote(lastS);
+    const ul = $("emList");
+    ul.innerHTML = ""; ul.hidden = false;
+    for (const r of done) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span><b>${esc(r.title)}</b><small>${esc(r.name)} · ${(r.blob.size / 1048576).toFixed(1)} MB</small></span><button class="btn sm ghost" data-a="play">▶</button><button class="btn sm" data-a="save">Simpan</button>`;
+      li.querySelector('[data-a="play"]').onclick = () => playResult(r);
+      li.querySelector('[data-a="save"]').onclick = () => saveBlob(r.blob, r.name);
+      ul.appendChild(li);
+    }
+    $("emSave").hidden = false; $("emSave").textContent = `⬇ Simpan semua (${done.length})`;
+    $("emSave").onclick = async () => { for (const r of done) await saveBlob(r.blob, r.name); };
+    $("emPlay").hidden = true; $("emCancel").textContent = "Tutup";
+    toast(`${done.length} video selesai. Klik “Simpan semua”.`, "ok");
   }
   $("emCancel").onclick = () => {
     const s = seq;
@@ -877,7 +993,7 @@
       li.querySelector('[data-a="play"]').onclick = (e) => {
         e.preventDefault();
         $("emTitle").textContent = r.name; $("emSub").textContent = ""; $("emMsg").textContent = "";
-        $("emBar").style.width = "100%"; $("emSave").hidden = false; $("emPlay").hidden = true; $("emCancel").textContent = "Tutup";
+        $("emBar").style.width = "100%"; $("emSave").hidden = false; $("emPlay").hidden = true; $("emCancel").textContent = "Tutup"; $("emSave").textContent = "⬇ Simpan video"; $("emList").hidden = true;
         $("emSave").onclick = () => saveBlob(r.blob, r.name);
         $("expModal").hidden = false; playResult(r);
       };
