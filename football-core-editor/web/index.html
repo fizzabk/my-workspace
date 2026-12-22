@@ -74,6 +74,8 @@
     <div class="stage-wrap">
       <div id="stage" class="stage a9x16">
         <canvas id="stageCanvas" class="stage-canvas"></canvas>
+        <div id="zoomChip" class="zoom-chip" hidden><span id="zoomChipTxt">🔍 Zoom</span><button id="zoomChipReset" type="button" title="Kembalikan ke ukuran asli (1×)">✕ Kembalikan 1×</button></div>
+        <div id="pickBadge" class="paint-badge pick-badge" hidden>🎯 Ketuk bagian video yang mau di-zoom · <button id="pickCancel" type="button">Batal</button></div>
         <div id="brushCursor" class="brush-cursor" hidden></div>
         <div id="paintBadge" class="paint-badge" hidden>🖌 Mode kuas: sapukan ke tulisan · <button id="paintDone" type="button">Selesai</button></div>
         <div id="stageEmpty" class="stage-empty">
@@ -243,6 +245,51 @@
       <!-- EFEK KLIP -->
       <div class="tab" data-tab="efek" hidden>
       <div class="fx-card" id="fxCard">
+        <div class="fx-head"><b>🎬 Zoom, kecepatan &amp; warna</b><small id="fxSummary" class="muted"></small></div>
+        <div class="fx-grid">
+          <label class="field">Zoom <span class="val" id="fxZoomVal"></span>
+            <input id="fxZoom" type="range" min="1" max="3" step="0.05">
+            <span class="fx-row"><button id="fxZoomOut" class="btn sm ghost" type="button" title="Perkecil zoom">－</button><button id="fxZoomIn" class="btn sm ghost" type="button" title="Perbesar zoom">＋</button><button id="fxZoomReset" class="btn sm" type="button">↺ Kembalikan zoom 1×</button></span>
+          </label>
+          <label class="field">Gerakan zoom
+            <select id="fxMotion">
+              <option value="static">Tetap (zoom diam)</option>
+              <option value="in">Zoom in perlahan</option>
+              <option value="out">Zoom out perlahan</option>
+              <option value="punch">Hentakan zoom di awal</option>
+              <option value="pulse">Hentakan di tengah klip</option>
+            </select>
+          </label>
+          <div class="field fx-focus">Titik fokus zoom
+            <span class="muted">Bagian video yang jadi pusat zoom.</span>
+            <span class="fx-row"><button id="fxPick" class="btn sm" type="button">🎯 Pilih di layar</button><button id="fxCenter" class="btn sm ghost" type="button">Tengah</button></span>
+          </div>
+          <label class="field">Kecepatan
+            <select id="fxSpeed">
+              <option value="0.5">0.5× (slow motion)</option>
+              <option value="0.75">0.75×</option>
+              <option value="1">1× (normal)</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <label class="field">Kecerahan <span class="val" id="fxBriVal"></span>
+            <input id="fxBri" type="range" min="50" max="150" step="1">
+          </label>
+          <label class="field">Kontras <span class="val" id="fxConVal"></span>
+            <input id="fxCon" type="range" min="50" max="150" step="1">
+          </label>
+          <label class="field">Saturasi warna <span class="val" id="fxSatVal"></span>
+            <input id="fxSat" type="range" min="0" max="200" step="1">
+          </label>
+          <label class="chk"><input id="fxFlip" type="checkbox"> Cerminkan video (balik kiri–kanan)</label>
+        </div>
+        <div class="fx-acts">
+          <button id="fxUndo" class="btn sm" type="button" title="Batalkan perubahan efek terakhir (Ctrl+Z)" disabled>↶ Batalkan</button>
+          <button id="fxReset" class="btn sm ghost" type="button" title="Hapus semua efek klip ini">⟲ Kembalikan semula</button>
+          <button id="fxAll" class="btn sm" type="button">Terapkan ke semua klip</button>
+        </div>
         <div class="brush-card" id="brushCard">
           <div class="fx-head"><b>🖌 Kuas blur teks</b><small id="brushSummary" class="muted"></small></div>
           <p class="hint" style="margin-top:2px">Sapukan kuas di layar pratinjau ke tulisan yang mau disamarkan, misalnya caption TikTok atau username. Area yang sama diburamkan sepanjang klip.</p>
@@ -268,48 +315,6 @@
             <button id="brushClear" class="btn sm ghost" type="button">Hapus semua</button>
             <button id="brushSame" class="btn sm" type="button">Salin ke klip lain dari video yang sama</button>
           </div>
-        </div>
-        <div class="fx-head" style="margin-top:14px"><b>🎬 Zoom, kecepatan &amp; warna</b><small id="fxSummary" class="muted"></small></div>
-        <div class="fx-grid">
-          <label class="field">Zoom <span class="val" id="fxZoomVal"></span>
-            <input id="fxZoom" type="range" min="1" max="3" step="0.05">
-          </label>
-          <label class="field">Gerakan zoom
-            <select id="fxMotion">
-              <option value="static">Tetap (zoom diam)</option>
-              <option value="in">Zoom in perlahan</option>
-              <option value="out">Zoom out perlahan</option>
-              <option value="punch">Hentakan zoom di awal</option>
-              <option value="pulse">Hentakan di tengah klip</option>
-            </select>
-          </label>
-          <div class="field fx-focus">Titik fokus zoom
-            <span class="muted">Ketuk layar pratinjau untuk memilih bagian yang di-zoom. <button id="fxCenter" class="btn sm ghost" type="button">Tengah</button></span>
-          </div>
-          <label class="field">Kecepatan
-            <select id="fxSpeed">
-              <option value="0.5">0.5× (slow motion)</option>
-              <option value="0.75">0.75×</option>
-              <option value="1">1× (normal)</option>
-              <option value="1.25">1.25×</option>
-              <option value="1.5">1.5×</option>
-              <option value="2">2×</option>
-            </select>
-          </label>
-          <label class="field">Kecerahan <span class="val" id="fxBriVal"></span>
-            <input id="fxBri" type="range" min="50" max="150" step="1">
-          </label>
-          <label class="field">Kontras <span class="val" id="fxConVal"></span>
-            <input id="fxCon" type="range" min="50" max="150" step="1">
-          </label>
-          <label class="field">Saturasi warna <span class="val" id="fxSatVal"></span>
-            <input id="fxSat" type="range" min="0" max="200" step="1">
-          </label>
-          <label class="chk"><input id="fxFlip" type="checkbox"> Cerminkan video (balik kiri–kanan)</label>
-        </div>
-        <div class="fx-acts">
-          <button id="fxReset" class="btn sm ghost" type="button">Reset efek</button>
-          <button id="fxAll" class="btn sm" type="button">Terapkan ke semua klip</button>
         </div>
       </div>
       </div>

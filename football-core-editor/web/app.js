@@ -32,6 +32,7 @@
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
   let paintMode = false, lastRect = null, brushErase = false, painting = null; // kuas blur
+  let pickMode = false, focusTap = null, pickClip = null;
   const results = [];
 
   const vA = $("vA"), vB = $("vB"), stage = $("stage"), sc = $("stageCanvas");
@@ -1051,43 +1052,119 @@
     if (f.bri !== 100 || f.con !== 100 || f.sat !== 100) parts.push("warna");
     if (f.flip) parts.push("cermin");
     $("fxSummary").textContent = c ? (parts.join(" · ") || "belum ada efek") : "pilih klip dulu";
+    if (pickMode && pickClip !== c) setPick(false);
+    $("zoomChip").hidden = !(c && f.zoom > 1);
+    if (c && f.zoom > 1) $("zoomChipTxt").textContent = `🔍 Zoom ${f.zoom.toFixed(2)}×` + (f.motion !== "static" ? " bergerak" : "");
     if (c) { video.defaultPlaybackRate = video.playbackRate = f.speed; }
   }
+  // riwayat efek: bisa dibatalkan (↶ / Ctrl+Z)
+  const fxHist = [];
+  let fxLastKey = "", fxLastAt = 0;
+  function pushFx(label, clips, key = "") {
+    const now = Date.now();
+    // geser slider terus-menerus = satu langkah batal
+    if (key && key === fxLastKey && now - fxLastAt < 1500) { fxLastAt = now; return; }
+    fxLastKey = key; fxLastAt = now;
+    fxHist.push({ label, snap: clips.map((c) => [c, c.fx ? { ...c.fx } : null]) });
+    if (fxHist.length > 50) fxHist.shift();
+    $("fxUndo").disabled = false;
+  }
+  function undoFx() {
+    const h = fxHist.pop();
+    fxLastKey = "";
+    $("fxUndo").disabled = !fxHist.length;
+    if (!h) { toast("Tidak ada efek yang bisa dibatalkan"); return; }
+    for (const [c, f] of h.snap) { if (f) c.fx = f; else delete c.fx; }
+    renderClips(); updateFxUI(); markDirty();
+    toast(`Dibatalkan: ${h.label}`, "ok");
+  }
+  function fxToast(msg) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = `<span></span> <button class="btn sm">↶ Batalkan</button>`;
+    t.querySelector("span").textContent = msg;
+    t.querySelector("button").onclick = () => { undoFx(); t.remove(); };
+    if (IS_PHONE) for (const o of [...$("toasts").children]) o.remove();
+    $("toasts").appendChild(t);
+    setTimeout(() => t.classList.add("out"), 5000);
+    setTimeout(() => t.remove(), 5500);
+  }
+  function setFx(c, patch, label, key) {
+    pushFx(label, [c], key);
+    c.fx = { ...fxOf(c), ...patch };
+    updateFxUI(); refreshCard(); markDirty();
+  }
+  const FX_LABEL = { zoom: "ubah zoom", motion: "gerakan zoom", speed: "kecepatan", bri: "kecerahan", con: "kontras", sat: "saturasi", flip: "cermin" };
   for (const [id, key] of Object.entries(FX_IN)) {
     $(id).addEventListener("input", (e) => {
       const c = sel(); if (!c) return;
       const el = e.target;
       const v = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" && key === "motion" ? el.value : parseFloat(el.value);
-      c.fx = { ...fxOf(c), [key]: v };
-      if (key === "motion" && v !== "static" && c.fx.zoom <= 1) { c.fx.zoom = 1.5; toast("Zoom diatur ke 1.5× supaya gerakannya terlihat"); }
-      updateFxUI(); refreshCard(); markDirty();
+      const patch = { [key]: v };
+      if (key === "motion" && v !== "static" && fxOf(c).zoom <= 1) { patch.zoom = 1.5; toast("Zoom diatur ke 1.5× supaya gerakannya terlihat"); }
+      setFx(c, patch, FX_LABEL[key], id);
     });
   }
   $("btnOpenFx").onclick = () => {
     $("tabs").querySelector('[data-tab="efek"]').click();
     if (IS_PHONE) $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  $("fxReset").onclick = () => { const c = sel(); if (!c) return; delete c.fx; updateFxUI(); refreshCard(); markDirty(); toast("Efek klip direset"); };
+  const zoomTo = (c, z, label) => setFx(c, z <= 1 ? { zoom: 1, motion: "static" } : { zoom: Math.round(clamp(z, 1, 3) * 20) / 20 }, label);
+  $("fxZoomIn").onclick = () => { const c = sel(); if (c) zoomTo(c, fxOf(c).zoom + 0.1, "perbesar zoom"); };
+  $("fxZoomOut").onclick = () => { const c = sel(); if (c) zoomTo(c, fxOf(c).zoom - 0.1, "perkecil zoom"); };
+  const resetZoom = () => {
+    const c = sel(); if (!c) return;
+    if (fxOf(c).zoom <= 1) { toast("Zoom sudah di ukuran asli (1×)"); return; }
+    setFx(c, { zoom: 1, motion: "static", px: 0.5, py: 0.5 }, "kembalikan zoom");
+    fxToast("Zoom dikembalikan ke 1×");
+  };
+  $("fxZoomReset").onclick = resetZoom;
+  $("zoomChipReset").onclick = (e) => { e.stopPropagation(); resetZoom(); };
+  $("fxUndo").onclick = undoFx;
+  $("fxReset").onclick = () => {
+    const c = sel(); if (!c) return;
+    if (!c.fx) { toast("Klip ini belum punya efek"); return; }
+    pushFx("kembalikan semula", [c]); delete c.fx;
+    updateFxUI(); refreshCard(); markDirty(); fxToast("Semua efek klip ini dikembalikan semula");
+  };
   $("fxAll").onclick = () => {
     const c = sel(); if (!c) return;
     const f = fxOf(c);
+    pushFx("terapkan ke semua klip", state.clips);
     state.clips.forEach((x) => { x.fx = { ...f }; });
-    renderClips(); updateFxUI(); toast(`Efek diterapkan ke ${state.clips.length} klip`, "ok");
+    renderClips(); updateFxUI(); markDirty(); fxToast(`Efek diterapkan ke ${state.clips.length} klip`);
   };
-  $("fxCenter").onclick = () => { const c = sel(); if (!c) return; c.fx = { ...fxOf(c), px: 0.5, py: 0.5 }; markDirty(); showFocusDot(c); };
-  // ketuk layar pratinjau = pilih titik fokus zoom
-  let focusTap = null;
-  stage.addEventListener("pointerdown", (e) => { if (!seq && sel() && !paintMode && !e.target.closest(".paint-badge")) focusTap = [e.clientX, e.clientY]; });
+  $("fxCenter").onclick = () => { const c = sel(); if (!c) return; setFx(c, { px: 0.5, py: 0.5 }, "titik fokus"); showFocusDot(c); };
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyZ" && !e.target.matches("input[type=text], textarea") && fxHist.length && !paintMode) { e.preventDefault(); undoFx(); }
+  });
+
+  // pilih titik fokus: hanya saat tombol 🎯 ditekan (klik biasa di layar tidak mengubah apa pun)
+  function setPick(on) {
+    pickMode = on && !!sel(); pickClip = pickMode ? sel() : null;
+    stage.classList.toggle("focus-pick", pickMode);
+    $("pickBadge").hidden = !pickMode;
+    $("fxPick").classList.toggle("active", pickMode);
+    $("fxPick").textContent = pickMode ? "Batal pilih" : "🎯 Pilih di layar";
+    if (pickMode) { if (paintMode) setPaint(false); video.pause(); }
+  }
+  $("fxPick").onclick = () => setPick(!pickMode);
+  $("pickCancel").onclick = (e) => { e.stopPropagation(); setPick(false); };
+  document.addEventListener("keydown", (e) => { if (e.code === "Escape" && pickMode) { setPick(false); e.stopPropagation(); } }, true);
+  stage.addEventListener("pointerdown", (e) => { if (pickMode && !seq && sel() && !e.target.closest(".paint-badge, .zoom-chip")) focusTap = [e.clientX, e.clientY]; });
   stage.addEventListener("pointerup", (e) => {
     const c = sel();
-    if (!focusTap || seq || !c || paintMode) return;
+    if (!pickMode || !focusTap || seq || !c) { focusTap = null; return; }
     const moved = Math.hypot(e.clientX - focusTap[0], e.clientY - focusTap[1]);
     focusTap = null;
     if (moved > 8) return;
     const r = stage.getBoundingClientRect();
-    c.fx = { ...fxOf(c), px: clamp((e.clientX - r.left) / r.width, 0, 1), py: clamp((e.clientY - r.top) / r.height, 0, 1) };
-    if (c.fx.zoom <= 1) { c.fx.zoom = 1.5; updateFxUI(); refreshCard(); toast("Titik fokus dipilih, zoom diatur ke 1.5×"); }
-    markDirty(); showFocusDot(c);
+    const patch = { px: clamp((e.clientX - r.left) / r.width, 0, 1), py: clamp((e.clientY - r.top) / r.height, 0, 1) };
+    const wasFlat = fxOf(c).zoom <= 1;
+    if (wasFlat) patch.zoom = 1.5;
+    setFx(c, patch, "titik fokus zoom");
+    setPick(false); showFocusDot(c);
+    fxToast(wasFlat ? "Titik fokus dipilih, zoom 1.5×" : "Titik fokus zoom dipilih");
   });
   function showFocusDot(c) {
     const f = fxOf(c);
@@ -1144,6 +1221,7 @@
     $("brushUndo").disabled = !c || !b.strokes.length; $("brushClear").disabled = !c || !b.strokes.length;
   }
   function setPaint(on) {
+    if (on && pickMode) setPick(false);
     if (on && !sel()) { toast("Pilih klip dulu", "warn"); return; }
     if (on && seq) stopSequence();
     paintMode = on;
@@ -1153,9 +1231,13 @@
     $("brushCursor").hidden = true;
     for (const id of ["brushToggle", "btnBrush"]) {
       $(id).classList.toggle("active", on);
-      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Kuas blur teks" : "🖌 Mulai mengecat";
+      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Blur teks" : "🖌 Mulai mengecat";
     }
-    if (on) { $("tabs").querySelector('[data-tab="efek"]').click(); toast("Sapukan kuas ke tulisan di layar pratinjau"); }
+    if (on) {
+      $("tabs").querySelector('[data-tab="efek"]').click();
+      if (!IS_PHONE) $("brushCard").scrollIntoView({ block: "start" });
+      toast("Sapukan kuas ke tulisan di layar pratinjau");
+    }
     markDirty();
   }
   $("brushToggle").onclick = () => setPaint(!paintMode);
