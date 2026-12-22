@@ -576,6 +576,20 @@ body:not(.no-clips) .btn.add-btn { }
 @media (max-width: 760px) { .draft-btn small { display: none; } }
 @media (max-width: 760px) { .mbar { grid-template-columns: repeat(5, 1fr); } }
 
+/* ---------- landscape otomatis di awal */
+.land-bar { padding: 6px 14px; border-bottom: 1px solid var(--line); background: #11161a; }
+.land-bar .chk { margin: 4px 0; align-items: flex-start; }
+.land-bar .chk input { margin-top: 2px; }
+.land-bar .chk b { font-size: 13px; }
+.land-bar .chk small { display: block; color: var(--muted); font-size: 11.5px; }
+.orient-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 5px; background: #1d2a3a; color: #8ec5ff;
+  font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
+.auto-blur { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 0; margin: 8px 0 6px; }
+.auto-blur .chk { align-items: flex-start; }
+.auto-blur .chk input { margin-top: 2px; }
+.auto-blur .chk small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 1.4; }
+.auto-blur .fx-acts { justify-content: flex-start; padding-top: 0; }
+
 </style>
 </head>
 <body>
@@ -614,6 +628,9 @@ body:not(.no-clips) .btn.add-btn { }
     <div class="panel-head">
       <h2><span class="step">1</span>Klip</h2>
       <span id="totalDur" class="muted"></span>
+    </div>
+    <div id="landBar" class="land-bar" hidden>
+      <label class="chk" title="Video yang isinya landscape (termasuk video 9:16 dengan bar hitam) otomatis ditaruh paling awal"><input id="s_auto_landscape" type="checkbox"> <span><b>Landscape otomatis di awal</b><small id="landInfo"></small></span></label>
     </div>
     <div class="clip-scroll">
       <div id="clipList" class="clip-list"></div>
@@ -861,6 +878,15 @@ body:not(.no-clips) .btn.add-btn { }
         <div class="brush-card" id="brushCard">
           <div class="fx-head"><b>🖌 Kuas blur teks</b><small id="brushSummary" class="muted"></small></div>
           <p class="hint" style="margin-top:2px">Sapukan kuas di layar pratinjau ke tulisan yang mau disamarkan, misalnya caption TikTok atau username. Area yang sama diburamkan sepanjang klip.</p>
+          <div class="auto-blur">
+            <label class="chk"><input id="s_auto_blur_text" type="checkbox"> <span><b>✨ Blur otomatis tulisan bawaan video</b><small>Caption TikTok/IG, username, skor dan watermark lain dicari dan diblur saat video ditambahkan. Teks yang kamu isi sendiri tidak ikut diblur.</small></span></label>
+            <div class="fx-acts">
+              <button id="autoBlurOne" class="btn sm" type="button">✨ Cari tulisan di klip ini</button>
+              <button id="autoBlurAll" class="btn sm" type="button">✨ Semua klip</button>
+              <button id="autoBlurClear" class="btn sm ghost" type="button">Hapus blur otomatis</button>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:2px">Ada tulisan yang terlewat? Cat manual dengan kuas:</p>
           <button id="brushToggle" class="btn brush-on" type="button">🖌 Mulai mengecat</button>
           <div class="seg brush-mode" id="brushMode">
             <button data-m="paint" class="on" type="button">Kuas</button>
@@ -3566,6 +3592,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
     loop_end: false, loop_seconds: 2, split_mode: "long", split_max_sec: 30, split_max_clips: 6,
+    auto_landscape: true, auto_blur_text: true,
   };
   const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
 
@@ -3737,6 +3764,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         if (k === "loop_seconds") nv = parseFloat(nv);
         state.settings[k] = nv;
         showVal(k); applyStageLook(); updateClipGain();
+        if (k === "auto_landscape" && nv) { const r = landscapeFirst(); renderClips(); selectClip(selId); if (r.moved) toast(`${r.n} video landscape dipindah ke awal`, "ok"); }
         if (/gap|caption|rk_|loop_/.test(k)) renderClips();
         save();
       });
@@ -3827,7 +3855,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     const f = fxOf(c), tags = [];
     if (f.speed !== 1) tags.push(f.speed + "×");
     if (f.zoom > 1) tags.push("zoom");
-    if (c.blur && c.blur.strokes.length) tags.push("blur");
+    if (hasBlur(c)) tags.push(c.blur.rects && c.blur.rects.length && !c.blur.strokes.length ? "blur otomatis" : "blur");
     return `${fmt(c.in)} → ${fmt(c.out)} · <b>${lenOf(c).toFixed(1)}s</b>${tags.length ? ` <span class="fx-tag">${tags.join(" · ")}</span>` : ""}`;
   }
   function renderClips() {
@@ -3855,7 +3883,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       el.innerHTML = `
         <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}</div>
         <div class="meta">
-          <div class="name" title="${esc(m.name)}">${esc(m.name)}</div>
+          <div class="name" title="${esc(m.name)}">${isLand(c) ? `<span class="orient-tag" title="Isi video landscape">▭ landscape</span>` : ""}${esc(m.name)}</div>
           ${sub}
           <div class="range">${rangeText(c)}</div>
         </div>
@@ -3887,6 +3915,9 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     list.ondragover = (e) => { if ([...e.dataTransfer.types].includes("text/clip")) e.preventDefault(); };
     list.ondrop = (e) => { const from = e.dataTransfer.getData("text/clip"); if (from) { e.preventDefault(); moveClipBefore(from, null); } };
     $("totalDur").textContent = n ? `${n} klip · ${fmt(totalDuration())}` : "";
+    const nl = state.clips.filter(isLand).length;
+    $("landBar").hidden = n < 2;
+    $("landInfo").textContent = nl ? `${nl} landscape · ${n - nl} lainnya` : "belum ada video landscape";
     updateLoopUI();
     updateClipText();
   }
@@ -5054,10 +5085,11 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   // ------------------------------------------------------------ kuas blur teks
   const BLUR_DEF = { strokes: [], strength: 2, style: "blur" };
   const blurOf = (c) => { if (!c.blur) c.blur = { ...BLUR_DEF, strokes: [] }; return c.blur; };
+  const hasBlur = (c) => !!(c && c.blur && (c.blur.strokes.length || (c.blur.rects && c.blur.rects.length)));
   const masks = new WeakMap(); // klip -> {ver, canvas}
   function maskFor(c) {
     const b = c.blur;
-    if (!b || !b.strokes.length) return null;
+    if (!hasBlur(c)) return null;
     const m = mediaOf(c) || {};
     let cache = masks.get(c);
     if (cache && cache.ver === b.ver) return cache.canvas;
@@ -5067,6 +5099,11 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     const x = cvs.getContext("2d");
     x.clearRect(0, 0, mw, mh);
     x.lineCap = "round"; x.lineJoin = "round";
+    x.fillStyle = "#fff";
+    for (const r of b.rects || []) { // tulisan yang terdeteksi otomatis
+      const rx = r.x * mw, ry = r.y * mh, rw = r.w * mw, rh = r.h * mh, rr = Math.min(rw, rh) * 0.3;
+      x.beginPath(); x.roundRect ? x.roundRect(rx, ry, rw, rh, rr) : x.rect(rx, ry, rw, rh); x.fill();
+    }
     for (const st of b.strokes) {
       x.globalCompositeOperation = st.erase ? "destination-out" : "source-over";
       x.strokeStyle = x.fillStyle = "#fff";
@@ -5094,7 +5131,9 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     $("brushStr").value = b.strength; $("brushStyle").value = b.style;
     $("brushStrVal").textContent = { 1: "lembut", 1.25: "lembut", 1.5: "sedang", 1.75: "sedang", 2: "kuat", 2.25: "kuat", 2.5: "sangat kuat", 2.75: "sangat kuat", 3: "maksimal" }[b.strength] || b.strength;
     $("brushSizeVal").textContent = $("brushSize").value + "%";
-    $("brushSummary").textContent = !c ? "pilih klip dulu" : b.strokes.length ? `${b.strokes.length} sapuan` : "belum ada area blur";
+    const nr = (b.rects || []).length;
+    $("brushSummary").textContent = !c ? "pilih klip dulu" : [nr ? `${nr} tulisan diblur otomatis` : "", b.strokes.length ? `${b.strokes.length} sapuan` : ""].filter(Boolean).join(" · ") || "belum ada area blur";
+    $("autoBlurClear").disabled = !c || !nr;
     $("brushUndo").disabled = !c || !b.strokes.length; $("brushClear").disabled = !c || !b.strokes.length;
   }
   function setPaint(on) {
@@ -5130,7 +5169,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   $("brushStr").addEventListener("input", (e) => { const c = sel(); if (!c) return; blurOf(c).strength = parseFloat(e.target.value); bump(c); updateBrushUI(); });
   $("brushStyle").addEventListener("input", (e) => { const c = sel(); if (!c) return; blurOf(c).style = e.target.value; bump(c); });
   $("brushUndo").onclick = () => { const c = sel(); if (!c || !c.blur) return; c.blur.strokes.pop(); bump(c); updateBrushUI(); refreshCard(); };
-  $("brushClear").onclick = () => { const c = sel(); if (!c || !c.blur) return; c.blur.strokes = []; bump(c); updateBrushUI(); refreshCard(); toast("Area blur dihapus"); };
+  $("brushClear").onclick = () => { const c = sel(); if (!c || !c.blur) return; c.blur.strokes = []; c.blur.rects = []; bump(c); updateBrushUI(); refreshCard(); toast("Area blur dihapus"); };
+  $("autoBlurClear").onclick = () => {
+    const c = sel(); if (!c || !c.blur) return;
+    const old = c.blur.rects || [];
+    c.blur.rects = []; bump(c); updateBrushUI(); refreshCard();
+    const t = document.createElement("div"); t.className = "toast";
+    t.innerHTML = `Blur otomatis klip ini dihapus <button class="btn sm">↶ Batalkan</button>`;
+    t.querySelector("button").onclick = () => { blurOf(c).rects = old; bump(c); updateBrushUI(); refreshCard(); t.remove(); };
+    $("toasts").appendChild(t); setTimeout(() => t.classList.add("out"), 5000); setTimeout(() => t.remove(), 5500);
+  };
+  $("autoBlurOne").onclick = async () => { const c = sel(); if (!c) return; await autoBlurClips([c], true); };
+  $("autoBlurAll").onclick = async () => { if (!state.clips.length) return; await autoBlurClips(state.clips, true); };
   $("brushSame").onclick = () => {
     const c = sel(); if (!c) return;
     const b = blurOf(c);
@@ -5246,29 +5296,184 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   $("btnFs2").onclick = () => { closeExportMenu(); openFs(aspect); };
 
   // ------------------------------------------------------------ tambah video
+  // Ukur bentuk ISI video, tanpa bar hitam. Video 9:16 yang isinya landscape (bar hitam di atas-bawah)
+  // tetap dihitung landscape. Hasil: lebar/tinggi isi.
+  function contentAspect(v) {
+    const vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw || !vh) return 0;
+    const W = 72, H = Math.max(8, Math.round(72 * vh / vw));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    let d;
+    try { g.drawImage(v, 0, 0, W, H); d = g.getImageData(0, 0, W, H).data; } catch (_) { return vw / vh; }
+    const lit = new Uint8Array(W * H);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) lit[p] = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) > 26 ? 1 : 0;
+    // baris yang sebagian besar terisi gambar = isi video (teks di bar hitam hanya mengisi sebagian baris)
+    const runOf = (n, full) => {
+      let best = [0, -1], st = -1, gap = 0;
+      for (let i = 0; i <= n; i++) {
+        const on = i < n && full(i);
+        if (on) { if (st < 0) st = i; gap = 0; }
+        else if (st >= 0 && (++gap > 2 || i === n)) { const e = i - gap; if (e - st > best[1] - best[0]) best = [st, e]; st = -1; gap = 0; }
+      }
+      return best[1] - best[0] + 1;
+    };
+    const rowFull = (y) => { let k = 0; for (let x = 0; x < W; x++) k += lit[y * W + x]; return k / W > 0.45; };
+    const colFull = (x) => { let k = 0; for (let y = 0; y < H; y++) k += lit[y * W + x]; return k / H > 0.2; };
+    const rows = runOf(H, rowFull), cols = runOf(W, colFull);
+    if (rows < H * 0.15 || cols < W * 0.15) return vw / vh; // terlalu gelap untuk diukur: pakai ukuran file
+    return (cols / W * vw) / (rows / H * vh);
+  }
+  const orientOf = (a) => (a >= 1.15 ? "landscape" : a <= 0.87 ? "portrait" : "square");
   function thumbOf(url) {
     return new Promise((resolve) => {
       const v = document.createElement("video");
       v.muted = true; v.preload = "auto"; v.src = url;
       const fail = () => resolve({ thumb: "", duration: 0, ok: false });
-      const to = setTimeout(fail, 15000);
+      const to = setTimeout(fail, 20000);
       v.onerror = () => { clearTimeout(to); fail(); };
+      let thumb = "", step = 0;
+      const ratios = [];
       v.onloadedmetadata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 3); };
       v.onseeked = () => {
+        if (step === 0) {
+          const c = document.createElement("canvas");
+          const w = 160, h = Math.round(160 * (v.videoHeight || 9) / (v.videoWidth || 16));
+          c.width = w; c.height = Math.max(1, h);
+          try { c.getContext("2d").drawImage(v, 0, 0, w, h); thumb = c.toDataURL("image/jpeg", 0.7); } catch (_) {}
+        }
+        const r = contentAspect(v); if (r) ratios.push(r);
+        step++;
+        const D = v.duration || 0;
+        if (step < 3 && D > 1.5) { v.currentTime = D * (step === 1 ? 0.45 : 0.8); return; }
         clearTimeout(to);
-        const c = document.createElement("canvas");
-        const w = 160, h = Math.round(160 * (v.videoHeight || 9) / (v.videoWidth || 16));
-        c.width = w; c.height = Math.max(1, h);
-        let thumb = "";
-        try { c.getContext("2d").drawImage(v, 0, 0, w, h); thumb = c.toDataURL("image/jpeg", 0.7); } catch (_) {}
-        resolve({ thumb, duration: v.duration || 0, ok: !!v.videoWidth, w: v.videoWidth, h: v.videoHeight });
+        ratios.sort((x, y) => x - y);
+        const cAspect = ratios.length ? ratios[Math.floor(ratios.length / 2)] : (v.videoWidth / v.videoHeight || 1);
+        resolve({ thumb, duration: D, ok: !!v.videoWidth, w: v.videoWidth, h: v.videoHeight, cAspect, orient: orientOf(cAspect) });
       };
     });
+  }
+  // ------------------------------------------------------------ deteksi tulisan bawaan video (untuk blur otomatis)
+  // Tulisan tempelan (caption TikTok, username, skor, watermark) punya tepi tajam yang DIAM di tempat,
+  // sedangkan isi video bergerak. Ambil beberapa frame, cari tepi tajam yang tetap, lalu ambil yang
+  // bentuknya seperti baris tulisan. Hasil: kotak dalam koordinat video (0..1).
+  async function detectTextRects(m, t0, t1) {
+    const v = document.createElement("video");
+    v.muted = true; v.preload = "auto"; v.src = m.url;
+    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; setTimeout(r, 8000); }).catch(() => {});
+    if (!v.videoWidth) return [];
+    const AW = 256, AH = Math.max(32, Math.round(256 * v.videoHeight / v.videoWidth));
+    const c = document.createElement("canvas"); c.width = AW; c.height = AH;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    const N = 7, a = Math.max(0, t0 + 0.05), b = Math.max(a + 0.01, Math.min(t1, v.duration || t1) - 0.05);
+    const cnt = new Uint8Array(AW * AH), L = new Float32Array(AW * AH), E = new Uint8Array(AW * AH);
+    const lo = new Float32Array(AW * AH).fill(255), hi = new Float32Array(AW * AH);
+    let got = 0;
+    for (let k = 0; k < N; k++) {
+      const t = a + (b - a) * (N === 1 ? 0.5 : k / (N - 1));
+      await new Promise((r) => { const f = () => { v.removeEventListener("seeked", f); r(); }; v.addEventListener("seeked", f); v.currentTime = t; setTimeout(f, 3000); });
+      let d;
+      try { g.drawImage(v, 0, 0, AW, AH); d = g.getImageData(0, 0, AW, AH).data; } catch (_) { break; }
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+        L[p] = l; if (l < lo[p]) lo[p] = l; if (l > hi[p]) hi[p] = l;
+      }
+      E.fill(0);
+      for (let y = 1; y < AH - 1; y++) for (let x = 1; x < AW - 1; x++) {
+        const p = y * AW + x;
+        const gx = L[p + 1] - L[p - 1], gy = L[p + AW] - L[p - AW];
+        if (Math.abs(gx) + Math.abs(gy) > 110) E[p] = 1;
+      }
+      // sedikit dilebarkan supaya huruf yang berganti (caption berubah) tetap di baris yang sama
+      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+        const p = y * AW + x;
+        if (E[p] || (x > 0 && E[p - 1]) || (x < AW - 1 && E[p + 1])) cnt[p]++;
+      }
+      got++;
+    }
+    v.removeAttribute("src"); v.load();
+    if (got < 3) return [];
+    const need = Math.max(3, Math.ceil(got * 0.6));
+    const S0 = new Uint8Array(AW * AH), stab = 26;
+    // tepi tajam yang muncul di banyak frame DAN warnanya hampir sama persis di setiap frame (tulisan tempelan)
+    for (let p = 0; p < S0.length; p++) S0[p] = cnt[p] >= need && hi[p] - lo[p] < stab ? 1 : 0;
+    // satukan huruf jadi baris: lebarkan ke samping
+    const gx = Math.max(2, Math.round(AW * 0.022));
+    const D = new Uint8Array(AW * AH);
+    for (let y = 0; y < AH; y++) {
+      let last = -1e9;
+      for (let x = 0; x < AW; x++) { if (S0[y * AW + x]) { if (x - last <= gx * 2) for (let q = Math.max(0, last); q <= x; q++) D[y * AW + q] = 1; D[y * AW + x] = 1; last = x; } }
+    }
+    // komponen terhubung
+    const lab = new Int32Array(AW * AH), out = [];
+    let id = 0;
+    const stack = [];
+    for (let p0 = 0; p0 < D.length; p0++) {
+      if (!D[p0] || lab[p0]) continue;
+      id++; stack.length = 0; stack.push(p0); lab[p0] = id;
+      let x0 = AW, y0 = AH, x1 = 0, y1 = 0, px = 0;
+      while (stack.length) {
+        const p = stack.pop(), x = p % AW, y = (p / AW) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; px++;
+        for (const q of [p - 1, p + 1, p - AW, p + AW]) {
+          if (q < 0 || q >= D.length || lab[q] || !D[q]) continue;
+          if ((q === p - 1 && x === 0) || (q === p + 1 && x === AW - 1)) continue;
+          lab[q] = id; stack.push(q);
+        }
+      }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, short = Math.min(AW, AH);
+      if (bh < 3 || bh > short * 0.16 || bw < bh * 1.6 || bw * bh > AW * AH * 0.2) continue;
+      let on = 0, trans = 0;
+      for (let y = y0; y <= y1; y++) { let prev = 0; for (let x = x0; x <= x1; x++) { const s = S0[y * AW + x]; on += s; if (s !== prev) trans++; prev = s; } }
+      const dens = on / (bw * bh), tpr = trans / bh / bw; // tulisan: banyak garis tegak pendek
+      if (dens < 0.12 || dens > 0.75 || tpr < 0.05) continue;
+      out.push({ x0, y0, x1, y1 });
+    }
+    // gabung kotak yang saling dekat (tulisan beberapa baris), lalu beri sedikit ruang
+    let merged = true;
+    while (merged) {
+      merged = false;
+      for (let i = 0; i < out.length && !merged; i++) for (let j = i + 1; j < out.length; j++) {
+        const A = out[i], B = out[j], h = Math.max(A.y1 - A.y0, B.y1 - B.y0) + 1;
+        const gapY = Math.max(0, Math.max(A.y0, B.y0) - Math.min(A.y1, B.y1)), gapX = Math.max(0, Math.max(A.x0, B.x0) - Math.min(A.x1, B.x1));
+        if (gapY <= h * 0.8 && gapX <= h * 1.5) { out[i] = { x0: Math.min(A.x0, B.x0), y0: Math.min(A.y0, B.y0), x1: Math.max(A.x1, B.x1), y1: Math.max(A.y1, B.y1) }; out.splice(j, 1); merged = true; break; }
+      }
+    }
+    return out.map((r) => {
+      const ph = (r.y1 - r.y0 + 1) * 0.45 + 1, pw = ph;
+      const x = Math.max(0, r.x0 - pw), y = Math.max(0, r.y0 - ph), x2 = Math.min(AW, r.x1 + 1 + pw), y2 = Math.min(AH, r.y1 + 1 + ph);
+      return { x: x / AW, y: y / AH, w: (x2 - x) / AW, h: (y2 - y) / AH };
+    }).filter((r) => r.w * r.h < 0.3);
+  }
+  async function autoBlurClips(clips, manual) {
+    const row = document.createElement("div"); row.className = "upl";
+    $("uploads").appendChild(row);
+    let found = 0, nClips = 0;
+    try {
+      for (let i = 0; i < clips.length; i++) {
+        const c = clips[i], m = mediaOf(c); if (!m) continue;
+        row.innerHTML = `<span>🔍 Mencari tulisan di video ${i + 1}/${clips.length}…</span><div class="bar"><i style="width:${Math.round((i + 0.5) / clips.length * 100)}%"></i></div>`;
+        const rects = await detectTextRects(m, c.in, c.out).catch(() => []);
+        const b = blurOf(c); b.rects = rects; bump(c);
+        if (rects.length) { found += rects.length; nClips++; }
+      }
+    } finally { row.remove(); }
+    renderClips(); updateBrushUI(); markDirty();
+    if (manual || found) toast(found ? `✨ ${found} tulisan di ${nClips} klip diblur otomatis. Teks buatanmu tidak ikut diblur.` : "Tidak ada tulisan yang terdeteksi", found ? "ok" : "");
+  }
+  const isLand = (c) => { const m = mediaOf(c); return !!m && (m.orient ? m.orient === "landscape" : m.w > m.h * 1.15); };
+  // video landscape di awal, urutan lain tetap
+  function landscapeFirst() {
+    const land = state.clips.filter(isLand), rest = state.clips.filter((c) => !isLand(c));
+    const moved = state.clips.some((c, i) => c !== [...land, ...rest][i]);
+    state.clips = [...land, ...rest];
+    return { moved, n: land.length };
   }
   async function addVideos(files) {
     const vids = [...files].filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name));
     if (!vids.length) { toast("File itu bukan video", "warn"); return; }
     let last = null, ok = 0;
+    const newClips = [];
     for (const f of vids) {
       const row = document.createElement("div");
       row.className = "upl"; row.innerHTML = `<span>${esc(f.name)}</span><div class="bar"><i style="width:60%"></i></div>`;
@@ -5282,13 +5487,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         continue;
       }
       const id = uid();
-      state.media[id] = { id, name: f.name, url, file: f, duration: info.duration, thumb: info.thumb, w: info.w, h: info.h };
+      state.media[id] = { id, name: f.name, url, file: f, duration: info.duration, thumb: info.thumb, w: info.w, h: info.h, cAspect: info.cAspect, orient: info.orient };
       const clip = { id: uid(), media: id, in: 0, out: snap(info.duration), label: "", note: "" };
-      state.clips.push(clip);
+      state.clips.push(clip); newClips.push(clip);
       last = clip.id; ok++;
       renderClips();
     }
-    if (last) { selectClip(last); toast(`${ok} video ditambahkan`, "ok"); }
+    if (last) {
+      let msg = `${ok} video ditambahkan`;
+      if (S().auto_landscape) { const r = landscapeFirst(); if (r.moved) msg += ` · ${r.n} video landscape dipindah ke awal`; renderClips(); }
+      selectClip(last); toast(msg, "ok");
+      if (S().auto_blur_text) await autoBlurClips(newClips, false);
+    }
   }
   $("mbPreview").onclick = () => openFs(aspect);
   $("mbSettings").onclick = () => $("tabs").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5400,7 +5610,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
         await tx(["media"], "readwrite", (t) => { t.objectStore("media").put({ id, name: m.name, blob }); });
       }
       const meta = {};
-      for (const id of ids) { const m = mediaNow[id]; meta[id] = { name: m.name, duration: m.duration, thumb: m.thumb, w: m.w, h: m.h }; }
+      for (const id of ids) { const m = mediaNow[id]; meta[id] = { name: m.name, duration: m.duration, thumb: m.thumb, w: m.w, h: m.h, cAspect: m.cAspect, orient: m.orient }; }
       const first = mediaNow[clips[0].media];
       const rec = {
         id: myId, name: myName, updated: Date.now(), clips, media: meta,

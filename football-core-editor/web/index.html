@@ -48,6 +48,9 @@
       <h2><span class="step">1</span>Klip</h2>
       <span id="totalDur" class="muted"></span>
     </div>
+    <div id="landBar" class="land-bar" hidden>
+      <label class="chk" title="Video yang isinya landscape (termasuk video 9:16 dengan bar hitam) otomatis ditaruh paling awal"><input id="s_auto_landscape" type="checkbox"> <span><b>Landscape otomatis di awal</b><small id="landInfo"></small></span></label>
+    </div>
     <div class="clip-scroll">
       <div id="clipList" class="clip-list"></div>
       <label id="addCard" class="add-card">
@@ -294,6 +297,15 @@
         <div class="brush-card" id="brushCard">
           <div class="fx-head"><b>🖌 Kuas blur teks</b><small id="brushSummary" class="muted"></small></div>
           <p class="hint" style="margin-top:2px">Sapukan kuas di layar pratinjau ke tulisan yang mau disamarkan, misalnya caption TikTok atau username. Area yang sama diburamkan sepanjang klip.</p>
+          <div class="auto-blur">
+            <label class="chk"><input id="s_auto_blur_text" type="checkbox"> <span><b>✨ Blur otomatis tulisan bawaan video</b><small>Caption TikTok/IG, username, skor dan watermark lain dicari dan diblur saat video ditambahkan. Teks yang kamu isi sendiri tidak ikut diblur.</small></span></label>
+            <div class="fx-acts">
+              <button id="autoBlurOne" class="btn sm" type="button">✨ Cari tulisan di klip ini</button>
+              <button id="autoBlurAll" class="btn sm" type="button">✨ Semua klip</button>
+              <button id="autoBlurClear" class="btn sm ghost" type="button">Hapus blur otomatis</button>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:2px">Ada tulisan yang terlewat? Cat manual dengan kuas:</p>
           <button id="brushToggle" class="btn brush-on" type="button">🖌 Mulai mengecat</button>
           <div class="seg brush-mode" id="brushMode">
             <button data-m="paint" class="on" type="button">Kuas</button>

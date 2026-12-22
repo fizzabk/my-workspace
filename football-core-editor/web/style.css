@@ -563,3 +563,17 @@ body:not(.no-clips) .btn.add-btn { }
 .draft-offer small { opacity: .8; }
 @media (max-width: 760px) { .draft-btn small { display: none; } }
 @media (max-width: 760px) { .mbar { grid-template-columns: repeat(5, 1fr); } }
+
+/* ---------- landscape otomatis di awal */
+.land-bar { padding: 6px 14px; border-bottom: 1px solid var(--line); background: #11161a; }
+.land-bar .chk { margin: 4px 0; align-items: flex-start; }
+.land-bar .chk input { margin-top: 2px; }
+.land-bar .chk b { font-size: 13px; }
+.land-bar .chk small { display: block; color: var(--muted); font-size: 11.5px; }
+.orient-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 5px; background: #1d2a3a; color: #8ec5ff;
+  font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
+.auto-blur { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 0; margin: 8px 0 6px; }
+.auto-blur .chk { align-items: flex-start; }
+.auto-blur .chk input { margin-top: 2px; }
+.auto-blur .chk small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 1.4; }
+.auto-blur .fx-acts { justify-content: flex-start; padding-top: 0; }
