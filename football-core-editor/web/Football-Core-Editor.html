@@ -4420,8 +4420,12 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       src.buffer = musicBuf; src.loop = true; g.gain.value = clamp(S().music_volume, 0, 2);
       src.connect(g); g.connect(oac.destination); src.start(0);
     }
-    if (missing && clipVol > 0) toast("Suara salah satu video tidak bisa dibaca, bagian itu tanpa suara.", "warn");
-    return await oac.startRendering();
+    s.audioMissing = missing && clipVol > 0;
+    const out = await oac.startRendering();
+    let pk = 0;
+    for (let ch = 0; ch < out.numberOfChannels; ch++) { const d = out.getChannelData(ch); for (let i = 0; i < d.length; i += 7) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
+    s.audioPeak = pk;
+    return out;
   }
 
   // tunggu frame video berikutnya yang benar-benar tampil; hasil: waktu media frame itu
@@ -4464,6 +4468,9 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     s.bs = await backsoundBuffer().catch(() => null);
     const abuf = await renderAudioOffline(items, starts, total, s);
     if (s.stopped) { vA.muted = muted[0]; vB.muted = muted[1]; return { blob: null, s }; }
+    s.acodec = acfg.mux;
+    // suara video sumber tidak bisa dibaca: pakai mode rekam (suara diambil langsung dari video yang diputar)
+    if (s.audioMissing) { vA.muted = muted[0]; vB.muted = muted[1]; return { fallback: true, reason: "audio", s }; }
 
     const writer = blobWriter();
     const muxer = new Mp4Muxer.Muxer({
@@ -4668,6 +4675,15 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     keepAwake(true);
     return true;
   }
+  // baca ulang suara dari file hasil export (0 = tidak ada suara / tidak bisa dibaca)
+  async function blobAudioPeak(blob) {
+    try {
+      const b = await audio().decodeAudioData(await blob.arrayBuffer());
+      let pk = 0;
+      for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < d.length; i += 7) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
+      return pk;
+    } catch (_) { return 0; }
+  }
   function withClips(clips, fn) { const keep = state.clips; state.clips = clips; try { return fn(); } finally { state.clips = keep; } }
   async function recordOne(f, clips, title) {
     const [W, H] = exportDims(f);
@@ -4686,8 +4702,17 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       let done = false;
       if (CAN_OFFLINE) {
         const r = await renderOffline(f, cvs);
+        if (!r.fallback && r.blob && r.s && r.s.audioPeak > 0.002) {
+          $("emMsg").textContent = "Memeriksa suara hasil export…";
+          const pk = await blobAudioPeak(r.blob);
+          if (pk < r.s.audioPeak * 0.05) { r.fallback = true; r.reason = "verify"; }
+        }
         if (!r.fallback) { blob = r.blob; ext = "mp4"; done = true; }
-        else { seq = null; toast("Browser ini belum mendukung render per frame, export memakai mode rekam.", "warn"); }
+        else {
+          seq = null;
+          toast(r.reason ? "Suara tidak ikut di mode render per frame, export diulang dengan mode rekam supaya suaranya ada." : "Browser ini belum mendukung render per frame, export memakai mode rekam.", "warn");
+          $("emBar").style.width = "0";
+        }
       }
       if (!done) blob = await runSequence({ fmt: f, record: true, canvas: cvs });
     }
@@ -4698,12 +4723,18 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   }
   function stamp() { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; }
   function fpsNote(s) {
-    if (s && s.offline) return `<span class="ok-txt">✓ Dirender per frame: 60 fps penuh, suara sinkron dengan gambar</span>`;
+    if (s && s.offline) return `<span class="ok-txt">✓ Dirender per frame: 60 fps penuh, suara sinkron dengan gambar</span>` + audioNote(s);
     const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
     return fps >= 55 ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
       : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`;
   }
 
+  function audioNote(s) {
+    if (!s || !s.offline) return "";
+    if (!(s.audioPeak > 0.002)) return `<br><span class="warn-txt">⚠ Video ini tanpa suara: suara klip mati / volume 0, dan tidak ada backsound atau musik.</span>`;
+    if (s.acodec === "opus") return `<br><span class="warn-txt">Suara format Opus. YouTube, Chrome dan VLC bisa memutarnya; pemutar bawaan Windows/iPhone kadang tidak. Kalau tidak terdengar, cek dulu di Chrome atau VLC.</span>`;
+    return `<br><span class="ok-txt">✓ Suara AAC ikut di video</span>`;
+  }
   async function startExport(f) {
     if (!(await prepExport())) return;
     const label = isRank() ? "Ranking Shorts 9:16" : f === "9x16" ? "9:16" : "16:9";
