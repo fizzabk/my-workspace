@@ -33,6 +33,7 @@
       <button id="btnSeq" class="btn" title="Putar semua klip berurutan di layar editor">▶ Pratinjau</button>
       <button id="btnFs" class="btn" title="Tonton hasil akhir di layar penuh">⛶ Layar penuh</button>
     </div>
+    <button id="btnDraft" class="btn draft-btn" title="Simpan atau buka draft (Ctrl+S)">💾 Draft<small id="draftStatus" class="draft-status"></small></button>
     <button id="btnExport" class="btn primary export-main" title="Pilih format lalu export">⬇ Export</button>
     <button id="btnReset" class="btn ghost icon-only" title="Proyek baru: kosongkan daftar klip" aria-label="Proyek baru">⟲</button>
   </div>
@@ -425,7 +426,7 @@
           </select>
         </label>
         <label class="chk"><input id="s_hd_look" type="checkbox"> Warna lebih tegas &amp; hidup (kontras dan saturasi sedikit dinaikkan)</label>
-        <p class="hint">Semua export 60 fps. YouTube memberi kualitas tayang lebih tajam untuk upload 1440p ke atas. Setelah export, aplikasi memberi tahu kalau ada frame yang terlewat. Kalau itu terjadi, tutup tab dan aplikasi lain, atau pakai 1080p.</p>
+        <p class="hint">Semua export 60 fps. YouTube memberi kualitas tayang lebih tajam untuk upload 1440p ke atas. Export dirender per frame, jadi laptop yang lambat hanya membuat proses export lebih lama, bukan membuat hasilnya patah atau suaranya meleset.</p>
         <p class="hint" id="codecInfo"></p>
       </div>
     </div>
@@ -438,6 +439,7 @@
   </label>
   <button class="mb-btn" id="mbPreview"><span class="mi">▶</span><span id="mbPreviewLabel">Pratinjau</span></button>
   <button class="mb-btn" id="mbSettings"><span class="mi">⚙</span><span>Atur</span></button>
+  <button class="mb-btn" id="mbDraft"><span class="mi">💾</span><span>Draft</span></button>
   <button class="mb-btn accent" id="mbExport"><span class="mi">⬇</span><span>Export</span></button>
 </nav>
 
@@ -502,11 +504,31 @@
         <summary>Hasil export <span id="resCount" class="muted"></span></summary>
         <ul id="exportList" class="export-list"></ul>
       </details>
-      <p class="hint export-note">⏱ Export berjalan seperti merekam: lamanya sama dengan durasi video. Biarkan tab ini tetap terbuka.</p>
+      <p class="hint export-note">⏱ Export dirender frame demi frame supaya gambar mulus dan suara pas. Lamanya kira-kira sama dengan durasi video (bisa lebih lama di laptop yang berat). Biarkan tab ini tetap terbuka dan terlihat.</p>
     </div>
     <div class="ex-foot">
       <button id="btnFs2" class="btn ghost">⛶ Tonton dulu di layar penuh</button>
     </div>
+  </div>
+</div>
+
+<div id="draftModal" class="modal" hidden>
+  <div class="modal-box draft-box" role="dialog" aria-modal="true" aria-labelledby="drTitle">
+    <div class="ex-head">
+      <h2 id="drTitle">Draft editan</h2>
+      <button id="draftClose" class="fs-x sm-x" title="Tutup (Esc)" aria-label="Tutup">✕</button>
+    </div>
+    <p class="muted">Video, potongan, teks, efek, blur dan pengaturan disimpan di browser laptop ini. Editan juga tersimpan otomatis setiap ada perubahan.</p>
+    <div id="draftCurrent" class="draft-current">
+      <label class="field">Nama draft<input id="draftNameInput" type="text" maxlength="60" placeholder="contoh: Goalkeeper fails part 1"></label>
+      <div class="em-acts draft-acts">
+        <button id="draftSaveNew" class="btn ghost">Simpan sebagai draft baru</button>
+        <button id="draftSave" class="btn primary">💾 Simpan sekarang</button>
+      </div>
+    </div>
+    <h3 class="draft-h">Draft tersimpan</h3>
+    <p id="draftEmpty" class="hint">Belum ada draft. Tambahkan video, lalu klik “Simpan sekarang”.</p>
+    <ul id="draftList" class="draft-list"></ul>
   </div>
 </div>
 
@@ -540,7 +562,7 @@
         </label>
       </div>
       <label class="chk"><input id="spLoop" type="checkbox"> 🔁 Loop mulus di setiap Short</label>
-      <p class="hint">Klip dibagi berurutan. Short baru dimulai kalau durasi atau jumlah klipnya sudah mencapai batas. Gaya Shorts mengikuti pengaturan 9:16 (teks hanya saat jeda).</p>
+      <p class="hint">Klip dibagi berurutan. Short baru dimulai kalau durasi atau jumlah klipnya sudah mencapai batas. Jeda di Shorts selalu hitam polos (tanpa glitch warna), teks hanya saat jeda.</p>
       <ul id="spList" class="sp-list"></ul>
     </div>
     <p id="spSummary" class="hint"></p>
@@ -569,6 +591,7 @@
 
 <script src="ranking.js"></script>
 <script src="render.js"></script>
+<script src="mp4-muxer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -77,7 +77,7 @@
     $("browserWarn").hidden = false;
     $("browserWarn").textContent = "Browser ini hanya bisa menyimpan export sebagai WebM. YouTube tetap menerimanya, tapi untuk MP4 pakai Chrome/Edge versi terbaru.";
   }
-  $("codecInfo").textContent = canRecord ? `Format file export di browser ini: ${EXT.toUpperCase()}${EXT === "mp4" ? " (H.264 + AAC)" : ""}.` : "";
+  $("codecInfo").textContent = (typeof VideoEncoder !== "undefined" && window.Mp4Muxer) ? "Export dirender per frame (MP4 H.264): gambar mulus 60 fps dan suara selalu sinkron, berapa pun kecepatan laptop." : canRecord ? `Format file export di browser ini: ${EXT.toUpperCase()}${EXT === "mp4" ? " (H.264 + AAC)" : ""}.` : "";
 
   let downloadsP = null;
   function downloads() {
@@ -215,8 +215,10 @@
 
   // ------------------------------------------------------------ stage (canvas)
   const fitFor = (f) => (isRank() ? S().rk_fit : (S()["fit_" + f] || "fit"));
+  let forceGapStyle = null; // dipakai saat export Shorts hasil pecahan video long
   function gapStyleFor(f) {
     if (isRank()) return "plain";
+    if (forceGapStyle) return forceGapStyle;
     const st = S()["gap_style_" + f] || "plain";
     return S().glitch_intensity > 0 ? st : "plain";
   }
@@ -786,6 +788,294 @@
     rec.start(1000);
     s.rec = rec;
   }
+  // ------------------------------------------------------------ export render per frame (WebCodecs)
+  // Video digambar frame demi frame dengan cap waktu pasti (bukan rekam layar), suara dirakit
+  // terpisah di timeline yang sama (OfflineAudioContext). Hasil: tidak patah dan suara selalu sinkron.
+  const OFF_FPS = 60;
+  const OFF_BITRATE = { terbaik: 20e6, tinggi: 12e6, cepat: 6e6 }; // untuk 1080p60
+  const CAN_OFFLINE = typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" &&
+    typeof VideoFrame !== "undefined" && typeof AudioData !== "undefined" && typeof OfflineAudioContext !== "undefined" &&
+    typeof window.Mp4Muxer !== "undefined";
+  const mediaAudio = new Map(); // media id -> AudioBuffer | null
+  async function audioOfMedia(m) {
+    if (mediaAudio.has(m.id)) return mediaAudio.get(m.id);
+    let buf = null;
+    try { const ab = m.file ? await m.file.arrayBuffer() : await (await fetch(m.url)).arrayBuffer(); buf = await audio().decodeAudioData(ab); } catch (_) { buf = null; }
+    mediaAudio.set(m.id, buf);
+    return buf;
+  }
+  async function pickVideoCodec(W, H, bitrate) {
+    for (const codec of ["avc1.640033", "avc1.640034", "avc1.4d0033", "avc1.42e033"]) {
+      for (const hw of ["prefer-hardware", "no-preference"]) {
+        const cfg = { codec, width: W, height: H, bitrate, framerate: OFF_FPS, bitrateMode: "variable", latencyMode: "quality", hardwareAcceleration: hw, avc: { format: "avc" } };
+        try { const r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) return cfg; } catch (_) {}
+      }
+    }
+    return null;
+  }
+  async function pickAudioCodec() {
+    for (const [codec, mux] of [["mp4a.40.2", "aac"], ["opus", "opus"]]) {
+      const cfg = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: mux === "aac" ? 256000 : 192000 };
+      try { const r = await AudioEncoder.isConfigSupported(cfg); if (r.supported) return { cfg, mux }; } catch (_) {}
+    }
+    return null;
+  }
+  function blobWriter() {
+    let parts = [], size = 0;
+    const patches = [];
+    return {
+      onData(d, pos) {
+        const c = new Uint8Array(d);
+        if (pos === size) { parts.push(new Blob([c])); size += c.length; }
+        else if (pos > size) { parts.push(new Blob([new Uint8Array(pos - size), c])); size = pos + c.length; }
+        else patches.push({ pos, c });
+      },
+      blob(type) {
+        let b = new Blob(parts);
+        for (const p of patches) b = new Blob([b.slice(0, p.pos), p.c, b.slice(p.pos + p.c.length)]);
+        parts = null;
+        return new Blob([b], { type });
+      },
+    };
+  }
+
+  // rakit semua suara (klip, backsound jeda, musik) di timeline yang sama dengan video
+  async function renderAudioOffline(items, starts, total, s) {
+    const SR = 48000, len = Math.max(1, Math.ceil(total * SR));
+    const oac = new OfflineAudioContext(2, len, SR);
+    const clipVol = S().clip_audio ? clamp(S().clip_volume, 0, 2) : 0;
+    let missing = false;
+    for (let k = 0; k < items.length; k++) {
+      if (s.stopped) return null;
+      const it = items[k], t0 = starts[k];
+      if (it.gap) {
+        if (s.bs && S().backsound_volume > 0) {
+          const src = oac.createBufferSource(), g = oac.createGain();
+          src.buffer = s.bs; g.gain.value = clamp(S().backsound_volume, 0, 2);
+          src.connect(g); g.connect(oac.destination); src.start(t0);
+        }
+        continue;
+      }
+      if (clipVol <= 0) continue;
+      const c = it.clip, m = mediaOf(c._src || c) || mediaOf(c);
+      const buf = m ? await audioOfMedia(m) : null;
+      if (!buf) { missing = true; continue; }
+      const sp = speedOf(c), dur = lenOf(c);
+      if (dur <= 0 || c.in >= buf.duration) continue;
+      const src = oac.createBufferSource(), g = oac.createGain();
+      src.buffer = buf; src.playbackRate.value = sp;
+      const f = Math.min(0.004, dur / 4); // fade sangat singkat supaya tidak ada bunyi "klik" di sambungan
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(clipVol, t0 + f);
+      g.gain.setValueAtTime(clipVol, t0 + dur - f); g.gain.linearRampToValueAtTime(0, t0 + dur);
+      src.connect(g); g.connect(oac.destination);
+      src.start(t0, c.in, Math.max(0, c.out - c.in));
+    }
+    if (state.music && musicBuf && S().music_volume > 0) {
+      const src = oac.createBufferSource(), g = oac.createGain();
+      src.buffer = musicBuf; src.loop = true; g.gain.value = clamp(S().music_volume, 0, 2);
+      src.connect(g); g.connect(oac.destination); src.start(0);
+    }
+    if (missing && clipVol > 0) toast("Suara salah satu video tidak bisa dibaca, bagian itu tanpa suara.", "warn");
+    return await oac.startRendering();
+  }
+
+  // tunggu frame video berikutnya yang benar-benar tampil; hasil: waktu media frame itu
+  function nextVideoFrame(el) {
+    return new Promise((resolve) => {
+      if (el.requestVideoFrameCallback) {
+        let done = false;
+        const id = el.requestVideoFrameCallback((_, meta) => { if (!done) { done = true; resolve(meta.mediaTime); } });
+        setTimeout(() => { if (!done) { done = true; try { el.cancelVideoFrameCallback(id); } catch (_) {} resolve(null); } }, 1500);
+      } else requestAnimationFrame(() => resolve(el.currentTime));
+    });
+  }
+  async function seekExact(el, t) {
+    if (Math.abs(el.currentTime - t) < 0.001 && !el.seeking) return;
+    const p = wait(el, "seeked");
+    el.currentTime = t;
+    await Promise.race([p, new Promise((r) => setTimeout(r, 5000))]);
+  }
+
+  async function renderOffline(fmt, cvs) {
+    const items = buildSeq(fmt);
+    const starts = [];
+    let acc = 0;
+    for (const it of items) { starts.push(acc); acc += it.gap ? it.dur : lenOf(it.clip); }
+    const total = acc, nFrames = Math.max(1, Math.round(total * OFF_FPS));
+    const s = { items, k: -1, fmt, record: true, offline: true, canvas: cvs, cur: vA, other: vB, paused: false, stopped: false,
+      total, elapsed: 0, frames: 0, recTime: 0, resolve: () => {}, ready: new Map() };
+    seq = s;
+    audio();
+    vA.pause(); vB.pause();
+    const muted = [vA.muted, vB.muted];
+    vA.muted = vB.muted = true;
+    const W = cvs.width, H = cvs.height;
+    const k = S().resolution === "1440" ? 1.8 : 1;
+    const vcfg = await pickVideoCodec(W, H, Math.round((OFF_BITRATE[S().quality] || OFF_BITRATE.terbaik) * k));
+    const acfg = await pickAudioCodec();
+    if (!vcfg || !acfg) { vA.muted = muted[0]; vB.muted = muted[1]; return { fallback: true, s }; }
+
+    $("emMsg").textContent = "Menyiapkan suara…";
+    s.bs = await backsoundBuffer().catch(() => null);
+    const abuf = await renderAudioOffline(items, starts, total, s);
+    if (s.stopped) { vA.muted = muted[0]; vB.muted = muted[1]; return { blob: null, s }; }
+
+    const writer = blobWriter();
+    const muxer = new Mp4Muxer.Muxer({
+      target: new Mp4Muxer.StreamTarget({ onData: writer.onData, chunked: true }),
+      video: { codec: "avc", width: W, height: H, frameRate: OFF_FPS },
+      audio: { codec: acfg.mux, numberOfChannels: 2, sampleRate: 48000 },
+      fastStart: false, firstTimestampBehavior: "offset",
+    });
+    let encErr = null;
+    const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
+    venc.configure(vcfg);
+    const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { encErr = e; } });
+    aenc.configure(acfg.cfg);
+
+    // suara: encode semuanya dulu (cepat)
+    const SR = 48000, CH = 2, BLK = 4800;
+    const L = abuf.getChannelData(0), R = abuf.numberOfChannels > 1 ? abuf.getChannelData(1) : L;
+    for (let i = 0; i < abuf.length; i += BLK) {
+      const n = Math.min(BLK, abuf.length - i), d = new Float32Array(n * CH);
+      d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
+      const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: CH, timestamp: Math.round(i * 1e6 / SR), data: d });
+      aenc.encode(ad); ad.close();
+      if (aenc.encodeQueueSize > 20) await new Promise((r) => aenc.addEventListener("dequeue", r, { once: true }));
+    }
+
+    const snap = document.createElement("canvas"), sctx = snap.getContext("2d");
+    const prev = document.createElement("canvas"), prctx = prev.getContext("2d");
+    const keepPrev = () => {
+      if (prev.width !== snap.width || prev.height !== snap.height) { prev.width = snap.width; prev.height = snap.height; }
+      prev.videoWidth = snap.videoWidth; prev.videoHeight = snap.videoHeight;
+      prctx.drawImage(snap, 0, 0);
+    };
+    const snapPrev = () => prev;
+    const ctx = cvs.getContext("2d");
+    const pv = $("emPreview"), pctx = pv && pv.getContext("2d");
+    let n = 0, last = null, dropped = 0;
+    const t0 = performance.now();
+    const itemAt = (fi) => { const t = (fi + 0.5) / OFF_FPS; let j = 0; while (j + 1 < items.length && starts[j + 1] <= t) j++; return j; };
+    const drain = async () => { while (venc.encodeQueueSize > 6) await new Promise((r) => venc.addEventListener("dequeue", r, { once: true })); };
+    const emit = (j, el, ts) => {
+      const it = items[j];
+      let edge = 0;
+      if (!it.gap && !isRank() && gapStyleFor(fmt) !== "plain") {
+        const c = it.clip, sp = speedOf(c), e = S().glitch_edge;
+        const prevGap = items[j - 1] && items[j - 1].gap, nextGap = items[j + 1] && items[j + 1].gap;
+        if ((prevGap && (ts - c.in) / sp < e) || (nextGap && (c.out - ts) / sp < e)) edge = 1;
+      }
+      FC.compose(ctx, W, H, {
+        tpl: S().template, mode: it.gap ? "gap" : "clip", video: el, fit: fitFor(fmt), S: S(),
+        vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, f: n,
+        fx: it.gap ? null : renderFx(it.clip._src || it.clip, ts), textOnClips: textOnClipsFor(fmt),
+        blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
+        rank: { clips: state.clips, index: it.i },
+      });
+      const vf = new VideoFrame(cvs, { timestamp: Math.round(n * 1e6 / OFF_FPS), duration: Math.round(1e6 / OFF_FPS) });
+      venc.encode(vf, { keyFrame: n % (OFF_FPS * 2) === 0 });
+      vf.close();
+      if (pctx && n % 6 === 0) pctx.drawImage(cvs, 0, 0, pv.width, pv.height);
+      n++; s.frames = n; s.elapsed = n / OFF_FPS;
+      if (n % 10 === 0) { progress(s); s.recTime = (performance.now() - t0) / 1000; }
+    };
+    const waitVisible = async (el) => {
+      if (!document.hidden) return;
+      el && el.pause();
+      $("emMsg").textContent = "Tab disembunyikan, export dijeda. Kembali ke tab ini untuk melanjutkan.";
+      await new Promise((r) => { const h = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", h); r(); } }; document.addEventListener("visibilitychange", h); });
+    };
+
+    try {
+      while (n < nFrames && !s.stopped && !encErr) {
+        const j = itemAt(n), it = items[j];
+        s.k = j;
+        const endF = j + 1 < items.length ? Math.round(starts[j + 1] * OFF_FPS) : nFrames;
+        if (it.gap) {
+          while (n < endF && !s.stopped) { await waitVisible(null); emit(j, last, 0); await drain(); }
+          continue;
+        }
+        // klip: putar video (tanpa suara), ambil "foto" tiap frame yang tampil beserta cap waktunya
+        const c = it.clip, sp = speedOf(c), el = s.cur;
+        $("emMsg").textContent = "";
+        await prepare(el, c);
+        await seekExact(el, c.in);
+        const tsOf = (fi) => c.in + (fi / OFF_FPS - starts[j]) * sp;
+        const grab = () => {
+          let vf;
+          try { vf = new VideoFrame(el); } catch (_) { vf = null; }
+          if (!vf) { // cadangan: salin langsung dari elemen video
+            snap.width = el.videoWidth || 2; snap.height = el.videoHeight || 2;
+            snap.videoWidth = snap.width; snap.videoHeight = snap.height;
+            sctx.drawImage(el, 0, 0, snap.width, snap.height);
+            return el.currentTime;
+          }
+          const w = vf.displayWidth, h = vf.displayHeight;
+          if (snap.width !== w || snap.height !== h) { snap.width = w; snap.height = h; }
+          snap.videoWidth = w; snap.videoHeight = h;
+          sctx.drawImage(vf, 0, 0, w, h);
+          const t = vf.timestamp / 1e6;
+          vf.close();
+          return t;
+        };
+        let heldT = grab();
+        last = snap;
+        let rate = s.rate || 1, srcDt = 1 / 24, okRun = 0;
+        while (n < endF && !s.stopped && !encErr) {
+          await waitVisible(el);
+          if (el.paused) { el.playbackRate = sp * rate; await el.play().catch(() => {}); }
+          const mt = await nextVideoFrame(el);
+          if (s.stopped) break;
+          if (mt === null || el.ended || el.currentTime >= c.out - 0.001) {
+            if (mt === null && !el.ended && el.currentTime < c.out - 0.05) { el.pause(); await seekExact(el, tsOf(n)); heldT = grab(); continue; }
+            el.pause();
+            keepPrev();
+            const tf = grab();
+            if (tf > heldT) { while (n < endF && tsOf(n) < tf - 1e-4) { emit(j, snapPrev(), tsOf(n)); await drain(); } }
+            while (n < endF && !s.stopped) { emit(j, snap, Math.min(c.out, tsOf(n))); await drain(); } // sisa frame klip
+            break;
+          }
+          // simpan frame lama sebentar, lalu ambil frame baru
+          keepPrev();
+          const tf = grab();
+          if (tf <= heldT + 1e-6) continue;
+          const need = tsOf(n), step = tf - heldT;
+          if (step > 0 && step < srcDt) srcDt = step; // jarak antar frame video sumber
+          if (step > srcDt * 1.6 && tf > need + 1e-4) { // ada frame sumber yang terlewat (laptop berat): pelankan, ambil ulang
+            dropped++; okRun = 0; rate = Math.max(0.1, rate * 0.7);
+            el.pause(); await seekExact(el, heldT + srcDt + 0.001);
+            const t2 = grab(); // prev masih berisi frame lama
+            if (t2 > heldT) { while (n < endF && tsOf(n) < t2 - 1e-4 && !s.stopped) emit(j, snapPrev(), tsOf(n)); heldT = t2; }
+            await drain();
+            continue;
+          }
+          if (++okRun > 90 && rate < 1) { rate = Math.min(1, rate * 1.15); el.playbackRate = sp * rate; okRun = 0; }
+          // frame hasil sebelum frame baru ini memakai frame lama
+          while (n < endF && tsOf(n) < tf - 1e-4 && !s.stopped) emit(j, snapPrev(), tsOf(n));
+          heldT = tf;
+          if (venc.encodeQueueSize > 6) { el.pause(); await drain(); } // encoder sibuk: tahan video dulu
+        }
+        el.pause();
+        s.rate = rate;
+        [s.cur, s.other] = [s.other, s.cur];
+      }
+      if (encErr) throw encErr;
+      if (s.stopped) { try { venc.close(); aenc.close(); } catch (_) {} return { blob: null, s }; }
+      $("emMsg").textContent = "Menyelesaikan file…";
+      await venc.flush(); await aenc.flush();
+      muxer.finalize();
+      s.recTime = (performance.now() - t0) / 1000; s.dropped = dropped;
+      return { blob: writer.blob("video/mp4"), s };
+    } finally {
+      vA.pause(); vB.pause();
+      vA.muted = muted[0]; vB.muted = muted[1];
+      vA.playbackRate = vB.playbackRate = 1;
+      try { if (venc.state !== "closed") venc.close(); } catch (_) {}
+      try { if (aenc.state !== "closed") aenc.close(); } catch (_) {}
+    }
+  }
+
   function progress(s) {
     const p = s.total ? clamp(s.elapsed / s.total, 0, 1) : 0;
     $("emBar").style.width = (p * 100).toFixed(1) + "%";
@@ -793,7 +1083,7 @@
   }
   document.addEventListener("visibilitychange", () => {
     const s = seq;
-    if (!s || !s.record) return;
+    if (!s || !s.record || s.offline) return;
     if (document.hidden) { setPaused(s, true); s.hiddenPause = true; }
     else if (s.hiddenPause) { s.hiddenPause = false; keepAwake(true); setPaused(s, false); toast("Export dilanjutkan"); }
   });
@@ -842,19 +1132,28 @@
     if (!pv) { resetModalPreview(); pv = $("emPreview"); }
     pv.width = f === "9x16" ? 216 : 384; pv.height = f === "9x16" ? 384 : 216;
     $("emTitle").textContent = title;
-    $("emSub").textContent = `${W}×${H} · 60 fps · ${EXT.toUpperCase()}. Biarkan tab ini tetap terbuka sampai selesai.`;
+    $("emSub").textContent = `${W}×${H} · 60 fps · ${CAN_OFFLINE ? "MP4" : EXT.toUpperCase()}. Biarkan tab ini tetap terbuka dan terlihat sampai selesai.`;
     $("emBar").style.width = "0";
     const keep = state.clips;
     state.clips = clips;
-    let blob = null, s = null;
-    try { blob = await runSequence({ fmt: f, record: true, canvas: cvs }); }
+    let blob = null, s = null, ext = EXT;
+    try {
+      let done = false;
+      if (CAN_OFFLINE) {
+        const r = await renderOffline(f, cvs);
+        if (!r.fallback) { blob = r.blob; ext = "mp4"; done = true; }
+        else { seq = null; toast("Browser ini belum mendukung render per frame, export memakai mode rekam.", "warn"); }
+      }
+      if (!done) blob = await runSequence({ fmt: f, record: true, canvas: cvs });
+    }
     catch (e) { $("emMsg").textContent = "Export gagal: " + e.message; $("emMsg").classList.add("err"); }
     finally { s = seq; seq = null; state.clips = keep; }
     if (AC && AC.state === "suspended") AC.resume().catch(() => {});
-    return { blob, s };
+    return { blob, s, ext };
   }
   function stamp() { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; }
   function fpsNote(s) {
+    if (s && s.offline) return `<span class="ok-txt">✓ Dirender per frame: 60 fps penuh, suara sinkron dengan gambar</span>`;
     const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
     return fps >= 55 ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
       : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`;
@@ -863,11 +1162,11 @@
   async function startExport(f) {
     if (!(await prepExport())) return;
     const label = isRank() ? "Ranking Shorts 9:16" : f === "9x16" ? "9:16" : "16:9";
-    const { blob, s } = await recordOne(f, state.clips, "Merekam export " + label + "…");
+    const { blob, s, ext } = await recordOne(f, state.clips, (CAN_OFFLINE ? "Merender export " : "Merekam export ") + label + "…");
     keepAwake(false);
     if (s && s.cancelled) { $("expModal").hidden = true; toast("Export dibatalkan"); selectClip(selId); return; }
     if (!blob) { $("emCancel").textContent = "Tutup"; selectClip(selId); return; }
-    const name = `${isRank() ? "ranking" : "jeda"}_${f}_${stamp()}.${EXT}`;
+    const name = `${isRank() ? "ranking" : "jeda"}_${f}_${stamp()}.${ext}`;
     const r = { name, blob, url: URL.createObjectURL(blob) };
     results.unshift(r);
     renderResults();
@@ -944,7 +1243,7 @@
     $("splitModal").hidden = true;
     const jobs = [];
     if (mode !== "short") jobs.push({ f: "16x9", clips: state.clips, name: `jeda_16x9_${stamp()}`, title: "Video long 16:9" });
-    if (mode !== "long") plan.forEach((g, i) => jobs.push({ f: "9x16", clips: g.clips, name: `short_${String(i + 1).padStart(2, "0")}_9x16_${stamp()}`, title: `Short ${i + 1} dari ${plan.length} (9:16)` }));
+    if (mode !== "long") plan.forEach((g, i) => jobs.push({ f: "9x16", gapStyle: "plain", clips: g.clips, name: `short_${String(i + 1).padStart(2, "0")}_9x16_${stamp()}`, title: `Short ${i + 1} dari ${plan.length} (9:16)` }));
     if (jobs.length === 1 && mode === "long") return startExport("16x9");
     exportBatch(jobs);
   };
@@ -955,11 +1254,13 @@
     for (let k = 0; k < jobs.length; k++) {
       const j = jobs[k];
       $("emMsg").textContent = "Menyiapkan…";
-      const { blob, s } = await recordOne(j.f, j.clips, `Merekam ${j.title} · video ${k + 1}/${jobs.length}…`);
+      forceGapStyle = j.gapStyle || null;
+      const { blob, s, ext } = await recordOne(j.f, j.clips, `${CAN_OFFLINE ? "Merender" : "Merekam"} ${j.title} · video ${k + 1}/${jobs.length}…`);
+      forceGapStyle = null;
       lastS = s;
       if (s && s.cancelled) { cancelled = true; break; }
       if (!blob) break;
-      const r = { name: `${j.name}.${EXT}`, blob, url: URL.createObjectURL(blob), title: j.title };
+      const r = { name: `${j.name}.${ext}`, blob, url: URL.createObjectURL(blob), title: j.title };
       done.push(r); results.unshift(r); renderResults();
     }
     keepAwake(false);
@@ -1405,7 +1706,7 @@
         continue;
       }
       const id = uid();
-      state.media[id] = { id, name: f.name, url, duration: info.duration, thumb: info.thumb, w: info.w, h: info.h };
+      state.media[id] = { id, name: f.name, url, file: f, duration: info.duration, thumb: info.thumb, w: info.w, h: info.h };
       const clip = { id: uid(), media: id, in: 0, out: snap(info.duration), label: "", note: "" };
       state.clips.push(clip);
       last = clip.id; ok++;
@@ -1436,28 +1737,231 @@
   $("bsInput").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
-    try { bsBuf = await decodeFile(f); state.backsound = f.name; renderAudioNames(); toast("Backsound diganti", "ok"); }
+    try { bsBuf = await decodeFile(f); state.backsound = f.name; state.bsFile = f; renderAudioNames(); toast("Backsound diganti", "ok"); }
     catch (_) { toast("File audio itu tidak bisa dibaca", "err"); }
   };
-  $("btnBsReset").onclick = () => { bsBuf = null; state.backsound = null; renderAudioNames(); };
+  $("btnBsReset").onclick = () => { bsBuf = null; state.backsound = null; state.bsFile = null; renderAudioNames(); };
   $("btnBsTest").onclick = async () => { audio(); const b = await backsoundBuffer().catch(() => null); playBuffer(b, clamp(S().backsound_volume, 0, 2)); };
   $("musicInput").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
-    try { musicBuf = await decodeFile(f); state.music = f.name; renderAudioNames(); toast("Musik latar ditambahkan", "ok"); }
+    try { musicBuf = await decodeFile(f); state.music = f.name; state.musicFile = f; renderAudioNames(); toast("Musik latar ditambahkan", "ok"); }
     catch (_) { toast("File audio itu tidak bisa dibaca", "err"); }
   };
-  $("btnMusicRemove").onclick = () => { musicBuf = null; state.music = null; renderAudioNames(); };
+  $("btnMusicRemove").onclick = () => { musicBuf = null; state.music = null; state.musicFile = null; renderAudioNames(); };
 
-  $("btnReset").onclick = () => {
-    if (!confirm("Mulai proyek baru? Semua klip di daftar akan dihapus. Pengaturan teks tetap tersimpan.")) return;
+  $("btnReset").onclick = async () => {
+    const rb = $("btnReset");
+    if (state.clips.length && !rb.dataset.sure) {
+      rb.dataset.sure = "1"; rb.classList.add("danger"); rb.textContent = "Yakin?";
+      toast("Klik ⟲ sekali lagi untuk proyek baru. Editan sekarang tetap ada di Draft.");
+      setTimeout(() => { delete rb.dataset.sure; rb.classList.remove("danger"); rb.textContent = "⟲"; }, 3000);
+      return;
+    }
+    delete rb.dataset.sure; rb.classList.remove("danger"); rb.textContent = "⟲";
+    if (state.clips.length && draftSig() !== lastSig) { while (draftBusy) await new Promise((r) => setTimeout(r, 100)); await saveDraft({ auto: true }); }
+    draftId = null; draftName = ""; lastSig = ""; setDraftStatus("");
     if (seq) stopSequence();
     for (const m of Object.values(state.media)) URL.revokeObjectURL(m.url);
-    state.media = {}; state.clips = []; selId = null;
+    state.media = {}; state.clips = []; selId = null; fxHist.length = 0; $("fxUndo").disabled = true;
     renderClips(); selectClip(null);
     toast("Proyek baru siap");
   };
-  window.addEventListener("beforeunload", (e) => { if (state.clips.length || results.length) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if ((state.clips.length && draftSig() !== lastSig) || results.length) { e.preventDefault(); e.returnValue = ""; } });
+
+  // ------------------------------------------------------------ draft (simpan & lanjutkan editan)
+  // Disimpan di IndexedDB browser ini: file video disimpan sekali per video, draft menyimpan klip & pengaturan.
+  const DB_NAME = "fce-drafts", DB_VER = 1;
+  let dbP = null, draftId = null, draftName = "", lastSig = "", draftBusy = false;
+  function db() {
+    if (!dbP) dbP = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open(DB_NAME, DB_VER);
+        r.onupgradeneeded = () => {
+          const d = r.result;
+          if (!d.objectStoreNames.contains("media")) d.createObjectStore("media", { keyPath: "id" });
+          if (!d.objectStoreNames.contains("drafts")) d.createObjectStore("drafts", { keyPath: "id" });
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    });
+    return dbP;
+  }
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function tx(stores, mode, fn) {
+    const d = await db(), t = d.transaction(stores, mode);
+    const out = await fn(t);
+    await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error("dibatalkan")); });
+    return out;
+  }
+  const listDrafts = () => tx(["drafts"], "readonly", (t) => req(t.objectStore("drafts").getAll()))
+    .then((a) => a.sort((x, y) => y.updated - x.updated));
+  const draftStamp = (ms) => { const d = new Date(ms), p2 = (n) => String(n).padStart(2, "0"); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}.${p2(d.getMinutes())}`; };
+  const cleanClip = (c) => JSON.parse(JSON.stringify(c, (k, v) => (k === "_src" ? undefined : v)));
+  function draftSig() { return JSON.stringify([state.clips.map(cleanClip), state.settings, state.backsound, state.music, aspect]); }
+
+  async function saveDraft(opts = {}) {
+    if (draftBusy) return false;
+    if (!state.clips.length) { if (!opts.auto) toast("Belum ada klip untuk disimpan", "warn"); return false; }
+    draftBusy = true;
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      if (!draftId) { draftId = uid(); draftName = draftName || "Draft " + draftStamp(Date.now()); }
+      if (opts.name) draftName = opts.name;
+      // potret keadaan sekarang dulu, supaya perubahan selama menyimpan tidak tercampur
+      const myId = draftId, myName = draftName, sig0 = draftSig();
+      const clips = state.clips.map(cleanClip), mediaNow = { ...state.media }, settings = { ...state.settings }, asp = aspect, selNow = selId;
+      const bsNow = state.backsound && state.bsFile ? { name: state.backsound, blob: state.bsFile } : null;
+      const musicNow = state.music && state.musicFile ? { name: state.music, blob: state.musicFile } : null;
+      const ids = [...new Set(clips.map((c) => c.media))].filter((id) => mediaNow[id]);
+      // simpan file video yang belum ada di penyimpanan
+      for (const id of ids) {
+        const have = await tx(["media"], "readonly", (t) => req(t.objectStore("media").getKey(id)));
+        if (have) continue;
+        const m = mediaNow[id];
+        const blob = m.file || await (await fetch(m.url)).blob();
+        await tx(["media"], "readwrite", (t) => { t.objectStore("media").put({ id, name: m.name, blob }); });
+      }
+      const meta = {};
+      for (const id of ids) { const m = mediaNow[id]; meta[id] = { name: m.name, duration: m.duration, thumb: m.thumb, w: m.w, h: m.h }; }
+      const first = mediaNow[clips[0].media];
+      const rec = {
+        id: myId, name: myName, updated: Date.now(), clips, media: meta,
+        settings, aspect: asp, selId: selNow, backsound: bsNow, music: musicNow,
+        thumb: first ? first.thumb : "",
+      };
+      await tx(["drafts"], "readwrite", (t) => { t.objectStore("drafts").put(rec); });
+      if (myId === draftId) lastSig = sig0;
+      setDraftStatus("Tersimpan " + draftStamp(rec.updated).split(" ")[1]);
+      if (!opts.auto) toast("Draft disimpan: " + draftName, "ok");
+      if (!$("draftModal").hidden) renderDraftList();
+      return true;
+    } catch (e) {
+      const full = e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""));
+      setDraftStatus("Draft gagal disimpan");
+      toast(full ? "Penyimpanan laptop/browser penuh. Hapus draft lama lalu coba lagi." : "Draft gagal disimpan: " + (e && e.message ? e.message : e), "err");
+      return false;
+    } finally { draftBusy = false; }
+  }
+
+  async function openDraft(id) {
+    if (seq) stopSequence();
+    if (paintMode) setPaint(false);
+    try {
+      const rec = await tx(["drafts"], "readonly", (t) => req(t.objectStore("drafts").get(id)));
+      if (!rec) { toast("Draft tidak ditemukan", "err"); return; }
+      const media = {};
+      let missing = 0;
+      for (const mid of Object.keys(rec.media)) {
+        const row = await tx(["media"], "readonly", (t) => req(t.objectStore("media").get(mid)));
+        if (!row) { missing++; continue; }
+        const file = row.blob instanceof File ? row.blob : new File([row.blob], row.name, { type: row.blob.type || "video/mp4" });
+        media[mid] = { id: mid, ...rec.media[mid], url: URL.createObjectURL(file), file };
+      }
+      for (const m of Object.values(state.media)) URL.revokeObjectURL(m.url);
+      state.media = media;
+      state.clips = rec.clips.filter((c) => media[c.media]); fxHist.length = 0; $("fxUndo").disabled = true;
+      state.settings = { ...DEFAULTS, ...rec.settings };
+      save();
+      bsBuf = null; state.backsound = null; state.bsFile = null;
+      musicBuf = null; state.music = null; state.musicFile = null;
+      if (rec.backsound) { try { bsBuf = await decodeFile(rec.backsound.blob); state.backsound = rec.backsound.name; state.bsFile = rec.backsound.blob; } catch (_) {} }
+      if (rec.music) { try { musicBuf = await decodeFile(rec.music.blob); state.music = rec.music.name; state.musicFile = rec.music.blob; } catch (_) {} }
+      draftId = rec.id; draftName = rec.name;
+      bindSettings(); applyTemplate();
+      if (!isRank() && rec.aspect) setAspect(rec.aspect);
+      renderClips(); renderAudioNames(); updateClipGain();
+      selectClip(state.clips.find((c) => c.id === rec.selId) ? rec.selId : (state.clips[0] && state.clips[0].id) || null);
+      lastSig = draftSig();
+      setDraftStatus("Draft: " + draftName);
+      $("draftModal").hidden = true;
+      toast(missing ? `Draft dibuka, tapi ${missing} video tidak ditemukan` : "Draft dibuka: " + draftName, missing ? "warn" : "ok");
+    } catch (e) { toast("Draft gagal dibuka: " + (e && e.message ? e.message : e), "err"); }
+  }
+
+  async function deleteDraft(id) {
+    try {
+      const all = await listDrafts();
+      const gone = all.find((d) => d.id === id);
+      const keep = new Set(all.filter((d) => d.id !== id).flatMap((d) => Object.keys(d.media)));
+      await tx(["drafts", "media"], "readwrite", (t) => {
+        t.objectStore("drafts").delete(id);
+        if (gone) for (const mid of Object.keys(gone.media)) if (!keep.has(mid)) t.objectStore("media").delete(mid);
+      });
+      if (id === draftId) { draftId = null; draftName = ""; setDraftStatus(""); }
+      toast("Draft dihapus");
+      renderDraftList();
+    } catch (e) { toast("Gagal menghapus draft", "err"); }
+  }
+
+  function setDraftStatus(t) { const el = $("draftStatus"); if (el) el.textContent = t; }
+
+  async function renderDraftList() {
+    const ul = $("draftList");
+    ul.innerHTML = "";
+    let all = [];
+    try { all = await listDrafts(); }
+    catch (_) { ul.innerHTML = `<li class="muted">Penyimpanan draft tidak tersedia di jendela ini. Pakai versi file HTML di laptop (Chrome/Edge).</li>`; return; }
+    $("draftEmpty").hidden = all.length > 0;
+    for (const d of all) {
+      const li = document.createElement("li");
+      li.className = "draft-item" + (d.id === draftId ? " cur" : "");
+      li.innerHTML = `<span class="dr-thumb">${d.thumb ? `<img alt="" src="${esc(d.thumb)}">` : ""}</span>
+        <span class="dr-info"><b>${esc(d.name)}</b><small>${d.clips.length} klip · ${esc(draftStamp(d.updated))}${d.id === draftId ? " · sedang dibuka" : ""}</small></span>
+        <button class="btn sm" data-a="open">Buka</button>
+        <button class="btn sm ghost" data-a="del" title="Hapus draft">🗑</button>`;
+      li.querySelector('[data-a="open"]').onclick = () => openDraft(d.id);
+      const del = li.querySelector('[data-a="del"]');
+      del.onclick = () => {
+        if (del.dataset.sure) { deleteDraft(d.id); return; }
+        del.dataset.sure = "1"; del.textContent = "Yakin hapus?"; del.classList.add("danger");
+        setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = "🗑"; del.classList.remove("danger"); } }, 3000);
+      };
+      ul.appendChild(li);
+    }
+  }
+
+  function openDraftModal() {
+    $("draftNameInput").value = draftName || (state.clips.length ? "Draft " + draftStamp(Date.now()) : "");
+    $("draftCurrent").hidden = !state.clips.length;
+    $("draftModal").hidden = false;
+    renderDraftList();
+  }
+  $("btnDraft").onclick = openDraftModal;
+  $("mbDraft").onclick = openDraftModal;
+  $("draftClose").onclick = () => { $("draftModal").hidden = true; };
+  $("draftModal").addEventListener("click", (e) => { if (e.target.id === "draftModal") $("draftModal").hidden = true; });
+  $("draftSave").onclick = () => saveDraft({ name: $("draftNameInput").value.trim() || undefined });
+  $("draftSaveNew").onclick = () => { draftId = null; saveDraft({ name: $("draftNameInput").value.trim() || ("Draft " + draftStamp(Date.now())) }); };
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") { e.preventDefault(); saveDraft(); }
+    if (e.code === "Escape" && !$("draftModal").hidden) { $("draftModal").hidden = true; e.stopPropagation(); }
+  }, true);
+
+  // simpan otomatis setiap ada perubahan (dicek tiap 5 detik, tidak saat export)
+  setInterval(() => {
+    if (draftBusy || (seq && seq.record) || !state.clips.length) return;
+    const sig = draftSig();
+    if (sig !== lastSig) saveDraft({ auto: true });
+  }, 5000);
+
+  // saat dibuka: tawarkan lanjut dari draft terakhir
+  (async () => {
+    let all = [];
+    try { all = await listDrafts(); } catch (_) { return; }
+    if (!all.length || state.clips.length) return;
+    const d = all[0];
+    const t = document.createElement("div");
+    t.className = "toast ok draft-offer";
+    t.innerHTML = `<span>Lanjutkan editan terakhir?<br><small>${esc(d.name)} · ${d.clips.length} klip</small></span>`;
+    const b1 = document.createElement("button"); b1.className = "btn sm primary"; b1.textContent = "Lanjutkan";
+    const b2 = document.createElement("button"); b2.className = "btn sm ghost"; b2.textContent = "Nanti";
+    b1.onclick = () => { t.remove(); openDraft(d.id); };
+    b2.onclick = () => t.remove();
+    t.append(b1, b2);
+    $("toasts").appendChild(t);
+  })();
 
   // ------------------------------------------------------------ mulai
   bindSettings(); applyTemplate(); renderClips(); renderAudioNames(); renderResults(); selectClip(null);
