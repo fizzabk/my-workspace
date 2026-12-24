@@ -8,7 +8,14 @@ window.FC = (() => {
 
   // ---------------------------------------------------------- video ke canvas
   function srcSize(v) { return [v.videoWidth || 16, v.videoHeight || 9]; }
-  let blurCv = null;
+  // posisi video di bingkai (rumus yang sama dengan drawFit), untuk menampilkan video asli langsung
+  function fitRect(W, H, v, mode, fx) {
+    fx = fx || {};
+    const [vw, vh] = srcSize(v), k = (mode === "fill" ? Math.max : Math.min)(W / vw, H / vh), z = Math.max(1, fx.z || 1);
+    const w = vw * k, h = vh * k, fw = (fx.px ?? 0.5) * W, fh = (fx.py ?? 0.5) * H;
+    return { x: fw - (fw - (W - w) / 2) * z, y: fh - (fh - (H - h) / 2) * z, w: w * z, h: h * z, flip: !!fx.flip };
+  }
+  let blurCv = null, lite = false; // lite: pratinjau di HP, tanpa filter blur yang berat. Export selalu versi penuh.
   /* fx: { z: zoom (1 = normal), px, py: titik fokus zoom (0..1 dari bingkai), flip, filter: string CSS filter } */
   function drawFit(ctx, W, H, v, mode, fx) {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -32,13 +39,19 @@ window.FC = (() => {
       return put((W - w) / 2, (H - h) / 2, w, h);
     }
     if (mode === "blur") {
-      const bw = Math.round(W / 10), bh = Math.round(H / 10);
+      const q = lite ? 32 : 10, bw = Math.round(W / q), bh = Math.round(H / q);
       if (!blurCv || blurCv.width !== bw || blurCv.height !== bh) blurCv = mk(bw, bh);
       const b = blurCv.getContext("2d");
       const s = Math.max(bw / vw, bh / vh);
-      b.filter = "blur(2.5px) brightness(0.86)" + (fx.filter ? " " + fx.filter : "");
-      b.drawImage(v, (bw - vw * s) / 2 - 2, (bh - vh * s) / 2 - 2, vw * s + 4, vh * s + 4);
-      b.filter = "none";
+      if (lite) {
+        b.imageSmoothingQuality = "medium";
+        b.drawImage(v, (bw - vw * s) / 2, (bh - vh * s) / 2, vw * s, vh * s);
+        b.fillStyle = "rgba(0,0,0,.14)"; b.fillRect(0, 0, bw, bh);
+      } else {
+        b.filter = "blur(2.5px) brightness(0.86)" + (fx.filter ? " " + fx.filter : "");
+        b.drawImage(v, (bw - vw * s) / 2 - 2, (bh - vh * s) / 2 - 2, vw * s + 4, vh * s + 4);
+        b.filter = "none";
+      }
       ctx.drawImage(blurCv, 0, 0, W, H);
     }
     const w = vw * contain, h = vh * contain;
@@ -47,29 +60,38 @@ window.FC = (() => {
 
   // ---------------------------------------------------------- kuas blur (sensor teks)
   /* b: { mask: canvas (koordinat video, putih = area blur), strength 1..3, style 'blur'|'pixel', tint } */
+  let maskKey = "", maskOf = null;
   function applyBlurMask(ctx, W, H, rect, b) {
     if (!rect || !b || !b.mask) return;
     const k = b.strength || 2;
     // 1) versi buram / pixel dari seluruh bingkai
     // blur: diperkecil lalu diperbesar halus; pixel: ~36 kotak di sisi pendek pada kekuatan 2, berapa pun resolusinya
     const sw = b.style === "pixel" ? Math.max(4, Math.round((72 / k) * (W / Math.min(W, H))))
-      : Math.max(2, Math.round(W / (6 + 3 * k)));
+      : Math.max(2, Math.round(W / ((6 + 3 * k) * (lite ? 2 : 1))));
     const sh = Math.max(2, Math.round(sw * H / W));
     const sm = cv("bsm", sw, sh), sx = sm.getContext("2d");
     sx.imageSmoothingEnabled = true;
-    sx.filter = b.style === "pixel" ? "none" : `blur(${(1.2 * k).toFixed(1)}px)`;
+    sx.imageSmoothingQuality = "medium";
+    sx.filter = lite || b.style === "pixel" ? "none" : `blur(${(1.2 * k).toFixed(1)}px)`;
     sx.drawImage(ctx.canvas, 0, 0, sw, sh);
     sx.filter = "none";
     // 2) masker di posisi video
     const hw = Math.round(W / 2), hh = Math.round(H / 2);
+    // masker bertepi lembut disimpan, dihitung ulang hanya kalau area blur atau posisinya berubah
+    const soft = cv("bsoft", hw, hh), key = [b.ver, hw, hh, rect.x, rect.y, rect.w, rect.h, rect.flip].join();
+    if (b.ver == null || key !== maskKey || maskOf !== b.mask) {
+      const mx = soft.getContext("2d");
+      mx.clearRect(0, 0, hw, hh);
+      mx.save();
+      mx.filter = `blur(${Math.max(1, hw / 300).toFixed(1)}px)`; // tepi lembut
+      if (rect.flip) { mx.translate((rect.x + rect.w / 2) / 2, 0); mx.scale(-1, 1); mx.drawImage(b.mask, -rect.w / 4, rect.y / 2, rect.w / 2, rect.h / 2); }
+      else mx.drawImage(b.mask, rect.x / 2, rect.y / 2, rect.w / 2, rect.h / 2);
+      mx.restore();
+      maskKey = key; maskOf = b.mask;
+    }
     const out = cv("bout", hw, hh), ox = out.getContext("2d");
-    ox.globalCompositeOperation = "source-over";
-    ox.clearRect(0, 0, hw, hh);
-    ox.save();
-    ox.filter = `blur(${Math.max(1, hw / 300).toFixed(1)}px)`; // tepi lembut
-    if (rect.flip) { ox.translate((rect.x + rect.w / 2) / 2, 0); ox.scale(-1, 1); ox.drawImage(b.mask, -rect.w / 4, rect.y / 2, rect.w / 2, rect.h / 2); }
-    else ox.drawImage(b.mask, rect.x / 2, rect.y / 2, rect.w / 2, rect.h / 2);
-    ox.restore();
+    ox.globalCompositeOperation = "copy";
+    ox.drawImage(soft, 0, 0);
     ox.globalCompositeOperation = "source-in";
     ox.imageSmoothingEnabled = b.style !== "pixel";
     ox.drawImage(sm, 0, 0, hw, hh);
@@ -272,9 +294,36 @@ window.FC = (() => {
     if (S.glitch_show_caption) caption(ctx, W, H, S, 0, f, 62);
   }
 
+  // teks (judul, ranking, watermark) disimpan sebagai gambar dan hanya digambar ulang kalau isinya berubah
+  let fontGen = 0, textKey = "";
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { fontGen++; });
+  function cachedText(ctx, W, H, o) {
+    const key = textKeyOf(W, H, o);
+    const c = cv("text", W, H);
+    if (key !== textKey) { const x = c.getContext("2d"); x.clearRect(0, 0, W, H); x.save(); paintText(W, H, o)(x); x.restore(); textKey = key; }
+    ctx.drawImage(c, 0, 0);
+  }
+  const paintText = (W, H, o) => (x) => {
+    if (o.tpl === "ranking") Ranking.draw(x, W, H, { clips: o.rank.clips, index: o.rank.index, mode: o.mode, settings: o.S, clear: false });
+    else if (o.mode === "gap" || o.textOnClips) caption(x, W, H, o.S, 0, 0);
+    watermark(x, W, H, o.S, o.vertical);
+  };
+  const textKeyOf = (W, H, o) => JSON.stringify([W, H, o.tpl, o.mode, o.gapStyle, o.textOnClips, o.vertical, fontGen,
+    o.tpl === "ranking" ? [o.rank.index, o.rank.clips.map((c) => [c.label, c.note])] : 0, o.S]);
+  // kanvas tembus pandang berisi teks saja; digambar ulang hanya kalau teksnya berubah
+  function overlay(ctx, W, H, o) {
+    const key = textKeyOf(W, H, o);
+    if (ctx.canvas._overlay === key) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.save(); paintText(W, H, o)(ctx); ctx.restore();
+    ctx.canvas._overlay = key;
+  }
+
   /* o: { tpl, mode:'clip'|'gap'|'none', video, fit, S, vertical, gapStyle, edge (0..1), f, rank:{clips,index} } */
   function compose(ctx, W, H, o) {
     const S = o.S, f = o.f | 0;
+    lite = !!o.lite;
+    ctx.canvas._overlay = "";
     ctx.save();
     if (o.mode === "clip") {
       const rect = drawFit(ctx, W, H, o.video, o.fit, o.fx);
@@ -284,6 +333,11 @@ window.FC = (() => {
     else if (o.mode === "gap" && o.gapStyle === "colorbar") colorbar(ctx, W, H, S, f, o.vertical);
     else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
 
+    if (lite && o.mode !== "none" && (o.tpl === "ranking" || (!o.edge && (o.mode === "clip" || o.gapStyle === "plain")))) {
+      cachedText(ctx, W, H, o);
+      ctx.restore();
+      return;
+    }
     if (o.tpl === "ranking") {
       if (o.mode !== "none") Ranking.draw(ctx, W, H, { clips: o.rank.clips, index: o.rank.index, mode: o.mode === "gap" ? "gap" : "clip", settings: S, clear: false });
     } else if (o.mode !== "none") {
@@ -297,5 +351,5 @@ window.FC = (() => {
     ctx.restore();
   }
 
-  return { compose, drawFit, hash };
+  return { compose, overlay, fitRect, drawFit, hash };
 })();

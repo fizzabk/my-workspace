@@ -21,15 +21,20 @@
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
     loop_end: false, loop_seconds: 2, split_mode: "long", split_max_sec: 30, split_max_clips: 6,
-    auto_landscape: true, auto_blur_text: true,
+    auto_landscape: true, auto_blur_text: false, asli: true,
   };
   const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
 
   function loadSettings() {
-    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch (_) { return { ...DEFAULTS }; }
+    try { return mergeSettings(JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (_) { return { ...DEFAULTS }; }
+  }
+  // Pengaturan lama (sebelum "video tampil sesuai aslinya"): matikan blur otomatis satu kali, pakai kualitas terbaik.
+  function mergeSettings(old) {
+    const s = { ...DEFAULTS, ...old };
+    if (Object.keys(old).length && !old.asli) { s.auto_blur_text = false; if (s.quality === "tinggi") s.quality = "terbaik"; s.asli = true; }
+    return s;
   }
   const IS_PHONE = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)").matches;
-  if (IS_PHONE && !localStorage.getItem(STORE)) { DEFAULTS.quality = "tinggi"; DEFAULTS.resolution = "1080"; }
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
   let paintMode = false, lastRect = null, brushErase = false, painting = null; // kuas blur
@@ -101,25 +106,31 @@
   }
 
   // ------------------------------------------------------------ audio
-  let AC = null, master, recDest, clipGain = new Map(), bsBuf = null, bsDefault = null, musicBuf = null;
+  let AC = null, master, recDest = null, clipGain = new Map(), bsBuf = null, bsDefault = null, musicBuf = null;
   function audio() {
     if (AC) { if (AC.state === "suspended" && !(seq && seq.paused)) AC.resume().catch(() => {}); return AC; }
-    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive", sampleRate: 48000 });
+    // HP: buffer besar ("playback") supaya backsound & musik tidak serak saat prosesor sibuk
+    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: IS_PHONE ? "playback" : "interactive", sampleRate: 48000 });
     master = AC.createGain(); master.connect(AC.destination);
-    recDest = AC.createMediaStreamDestination(); master.connect(recDest);
+    if (!IS_PHONE) routeVideos();
+    return AC;
+  }
+  // Lewatkan suara video ke Web Audio. Di HP hanya dipakai saat mode rekam: untuk memutar biasa, suara video
+  // langsung dari pemutar bawaan HP (jauh lebih tahan terhadap prosesor sibuk, tidak serak / putus-putus).
+  function routeVideos() {
+    if (clipGain.size) return;
     for (const v of [vA, vB]) {
       const g = AC.createGain();
       AC.createMediaElementSource(v).connect(g); g.connect(master);
-      clipGain.set(v, g);
+      clipGain.set(v, g); v.volume = 1;
     }
     updateClipGain();
-    return AC;
   }
   document.addEventListener("pointerdown", () => audio(), { capture: true });
   document.addEventListener("keydown", () => audio(), { capture: true });
   function updateClipGain() {
-    if (!AC) return;
     const v = S().clip_audio ? clamp(S().clip_volume, 0, 2) : 0;
+    if (!clipGain.size) { vA.volume = vB.volume = Math.min(1, v); return; }
     for (const g of clipGain.values()) g.gain.value = v;
   }
   async function decodeFile(fileOrBuf) {
@@ -235,16 +246,55 @@
 
   let dirty = true;
   const markDirty = () => { dirty = true; };
+  // Gambar ulang hanya saat ada frame video baru (video 30 fps tidak perlu digambar 60-120x per detik).
+  const newFrame = new Map(), lastDraw = new Map();
+  for (const v of [vA, vB]) if (v.requestVideoFrameCallback) {
+    const f = () => { newFrame.set(v, true); v.requestVideoFrameCallback(f); };
+    v.requestVideoFrameCallback(f);
+  }
+  function hasNewFrame(v) {
+    const now = performance.now();
+    if (v.requestVideoFrameCallback && !newFrame.get(v) && now - (lastDraw.get(v) || 0) < 200) return false;
+    newFrame.set(v, false); lastDraw.set(v, now);
+    return true;
+  }
+  // HP: kalau klip tidak memakai blur / warna / glitch, video ASLI ditampilkan langsung oleh pemutar HP
+  // (tanpa digambar ulang), kanvas di atasnya hanya berisi teks. Selain itu digambar di kanvas seperti biasa.
+  const vids = $("vids");
+  function showDirect(cvs, v, r) {
+    vids.classList.toggle("direct", !!v);
+    for (const e of [vA, vB]) {
+      const css = e === v ? `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;opacity:1;transform:${r.flip ? "scaleX(-1)" : "none"}` : "";
+      if (e._css !== css) { e.style.cssText = css; e._css = css; }
+    }
+    if (!v) return;
+    const box = `left:${cvs.offsetLeft}px;top:${cvs.offsetTop}px;width:${cvs.offsetWidth}px;height:${cvs.offsetHeight}px`;
+    if (vids._css !== box) { vids.style.cssText = box; vids._css = box; }
+  }
+  function paintCanvas(cvs, o) {
+    const W = cvs.width, H = cvs.height, ctx = cvs.getContext("2d");
+    if (IS_PHONE && o.mode === "clip" && !o.blur && !o.edge && !(o.fx && o.fx.filter) && o.video.videoWidth) {
+      const r = FC.fitRect(W, H, o.video, o.fit, o.fx), k = cvs.offsetWidth / W;
+      const full = r.x <= 1 && r.y <= 1 && r.x + r.w >= W - 1 && r.y + r.h >= H - 1;
+      if (k && (o.fit !== "blur" || full)) {
+        if (o.onRect) o.onRect(r);
+        showDirect(cvs, o.video, { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k, flip: r.flip });
+        FC.overlay(ctx, W, H, o);
+        return;
+      }
+    }
+    if (IS_PHONE) showDirect(cvs, null);
+    FC.compose(ctx, W, H, o);
+  }
   function drawEditor() {
     const c = sel();
-    if (!dirty && video.paused && !video.seeking && frameNo % 20) return;
+    if (!dirty && (video.paused ? !video.seeking && frameNo % 20 : !hasNewFrame(video))) return;
     dirty = false;
-    const ctx = sc.getContext("2d");
-    FC.compose(ctx, sc.width, sc.height, {
+    paintCanvas(sc, {
       tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
       gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo, fx: c ? renderFx(c, video.currentTime) : null,
       blur: c ? blurOpt(c, paintMode) : null, onRect: (r) => { lastRect = r; },
-      textOnClips: textOnClipsFor(aspect),
+      textOnClips: textOnClipsFor(aspect), lite: IS_PHONE,
       rank: { clips: state.clips, index: Math.max(0, state.clips.indexOf(c)) },
     });
   }
@@ -348,8 +398,23 @@
     $("landBar").hidden = n < 2;
     $("landInfo").textContent = nl ? `${nl} landscape · ${n - nl} lainnya` : "belum ada video landscape";
     updateLoopUI();
-    updateClipText();
+    updateClipText(); updateNav();
   }
+  // tombol pindah klip di bawah garis potong
+  function updateNav() {
+    const n = state.clips.length, i = state.clips.indexOf(sel());
+    $("clipNav").hidden = n < 2 || i < 0;
+    $("btnPrevClip").disabled = i <= 0;
+    $("clipPos").textContent = `${i + 1} / ${n}`;
+    $("btnNextClip").textContent = i < n - 1 ? "Video berikutnya ›" : "✓ Selesai, Export";
+  }
+  function goClip(d) {
+    const i = state.clips.indexOf(sel()), c = state.clips[i + d];
+    if (i < 0) return;
+    if (c) selectClip(c.id); else if (d > 0) openExportMenu();
+  }
+  $("btnPrevClip").onclick = () => goClip(-1);
+  $("btnNextClip").onclick = () => goClip(1);
   function moveClipBefore(fromId, beforeId) {
     if (fromId === beforeId) return;
     const i = state.clips.findIndex((c) => c.id === fromId);
@@ -415,7 +480,7 @@
     document.querySelectorAll(".clip").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
     $("trimUI").classList.toggle("disabled", !c);
     $("stageEmpty").hidden = !!c;
-    updateClipText(); updateFxUI(); updateBrushUI();
+    updateClipText(); updateFxUI(); updateBrushUI(); updateNav();
     if (!c) { video.pause(); video.removeAttribute("src"); video.load(); $("editorTitle").textContent = "Potong & edit"; return; }
     const idx = state.clips.indexOf(c);
     $("editorTitle").textContent = isRank() ? `Klip #${rankOf(idx)} · ${mediaOf(c)?.name || ""}` : `Klip ${idx + 1} · ${mediaOf(c)?.name || ""}`;
@@ -471,7 +536,7 @@
     if (c && !video.paused) {
       if ($("chkLoop").checked && video.currentTime >= c.out) video.currentTime = c.in;
       if (playRangeStop && video.currentTime >= c.out) { video.pause(); playRangeStop = false; }
-      updateTrim();
+      if (!IS_PHONE || frameNo % 4 === 0) updateTrim();
     }
     drawEditor();
   })();
@@ -704,7 +769,9 @@
         if ((prevGap && (t - c.in) / sp < e) || (nextGap && (c.out - t) / sp < e)) edge = 1;
       }
     }
-    draw(s, it, edge, t);
+    // jeda hitam polos cukup digambar sekali; klip digambar saat ada frame baru
+    const still = it.gap && gapStyleFor(s.fmt) === "plain";
+    if (s.record || s.drawnK !== s.k || (it.gap ? !still : edge || hasNewFrame(s.cur))) { draw(s, it, edge, t); s.drawnK = s.k; }
     if (s.record) { s.frames++; s.recTime += dt; }
     const before = s.items.slice(0, s.k).reduce((a, x) => a + (x.gap ? x.dur : lenOf(x.clip)), 0);
     s.elapsed = before + Math.max(0, clipDone);
@@ -719,12 +786,12 @@
   }
 
   function draw(s, it, edge, t) {
-    const cvs = s.canvas, ctx = cvs.getContext("2d");
-    FC.compose(ctx, cvs.width, cvs.height, {
+    const cvs = s.canvas;
+    (s.record ? (c, o) => FC.compose(c.getContext("2d"), c.width, c.height, o) : paintCanvas)(cvs, {
       tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
       vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
       fx: it.gap ? null : renderFx(it.clip._src || it.clip, t), textOnClips: textOnClipsFor(s.fmt),
-      blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
+      blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false), lite: IS_PHONE && !s.record,
       rank: { clips: state.clips, index: it.i },
     });
     if (s.record && frameNo % 3 === 0) {
@@ -784,12 +851,15 @@
   }
   function startRecorder(s) {
     const stream = s.canvas.captureStream(60);
+    routeVideos();
+    if (!recDest) recDest = AC.createMediaStreamDestination();
+    master.connect(recDest);
     for (const tr of recDest.stream.getAudioTracks()) stream.addTrack(tr);
     const k = S().resolution === "1440" ? 1.8 : 1;
     const rec = new MediaRecorder(stream, { mimeType: MIME || undefined, videoBitsPerSecond: Math.round((BITRATE[S().quality] || BITRATE.terbaik) * k), audioBitsPerSecond: 320000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = () => s.resolve(s.cancelled ? null : new Blob(chunks, { type: (MIME || "video/webm").split(";")[0] }));
+    rec.onstop = () => { try { master.disconnect(recDest); } catch (_) {} s.resolve(s.cancelled ? null : new Blob(chunks, { type: (MIME || "video/webm").split(";")[0] })); };
     rec.start(1000);
     s.rec = rec;
   }
@@ -1128,6 +1198,12 @@
     audio(); unlockVideos();
     await new Promise((r) => setTimeout(r, 50));
     video.pause();
+    if (blurJob) { // blur otomatis belum selesai: tuntaskan dulu supaya tulisan tidak lolos ke hasil export
+      toast("Menyelesaikan blur otomatis dulu, lalu export dimulai…");
+      blurRush = true;
+      try { while (blurJob) await blurJob; } finally { blurRush = false; }
+      video.pause();
+    }
     await Ranking.loadFonts();
     $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
     $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal"; $("emList").hidden = true;
@@ -1550,7 +1626,7 @@
   function blurOpt(c, tint) {
     const mask = maskFor(c);
     if (!mask) return null;
-    return { mask, strength: c.blur.strength, style: c.blur.style, tint };
+    return { mask, ver: c.id + ":" + c.blur.ver, strength: c.blur.strength, style: c.blur.style, tint };
   }
   const bump = (c) => { blurOf(c).ver = (c.blur.ver || 0) + 1; markDirty(); };
   function updateBrushUI() {
@@ -1670,7 +1746,7 @@
     if (h > vh) { h = vh; w = vh * ar; }
     fsCanvas.style.width = Math.floor(w) + "px"; fsCanvas.style.height = Math.floor(h) + "px";
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const pw = Math.min(ew, Math.round(w * dpr));
+    const pw = Math.min(IS_PHONE ? 720 * Math.max(1, ar) : ew, Math.round(w * dpr)); // HP: kanvas 720p cukup (video asli tampil terpisah)
     fsCanvas.width = Math.round(pw / 2) * 2; fsCanvas.height = Math.round(pw / ar / 2) * 2;
   }
   function fsWake() {
@@ -1687,6 +1763,7 @@
     if (seq) stopSequence();
     audio(); unlockVideos();
     fsView.hidden = false;
+    fsView.insertBefore(vids, fsCanvas); // video ikut ke layar penuh (di bawah kanvas teks)
     if (fsView.requestFullscreen && !document.fullscreenElement) { try { await fsView.requestFullscreen({ navigationUI: "hide" }); } catch (_) {} }
     playFs();
   }
@@ -1711,6 +1788,7 @@
     if (fsView.hidden) return;
     if (seq && seq.fs) stopSequence();
     fsView.hidden = true;
+    stage.insertBefore(vids, sc);
     if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (_) {} }
     selectClip(selId);
   }
@@ -1758,7 +1836,9 @@
     return new Promise((resolve) => {
       const v = document.createElement("video");
       v.muted = true; v.preload = "auto"; v.src = url;
-      const fail = () => resolve({ thumb: "", duration: 0, ok: false });
+      // lepas pemutar sementara ini: jumlah decoder video di HP terbatas
+      const free = () => { v.onerror = v.onseeked = v.onloadedmetadata = null; v.removeAttribute("src"); v.load(); };
+      const fail = () => { free(); resolve({ thumb: "", duration: 0, ok: false }); };
       const to = setTimeout(fail, 20000);
       v.onerror = () => { clearTimeout(to); fail(); };
       let thumb = "", step = 0;
@@ -1778,7 +1858,8 @@
         clearTimeout(to);
         ratios.sort((x, y) => x - y);
         const cAspect = ratios.length ? ratios[Math.floor(ratios.length / 2)] : (v.videoWidth / v.videoHeight || 1);
-        resolve({ thumb, duration: D, ok: !!v.videoWidth, w: v.videoWidth, h: v.videoHeight, cAspect, orient: orientOf(cAspect) });
+        const info = { thumb, duration: D, ok: !!v.videoWidth, w: v.videoWidth, h: v.videoHeight, cAspect, orient: orientOf(cAspect) };
+        free(); resolve(info);
       };
     });
   }
@@ -1786,7 +1867,11 @@
   // Tulisan tempelan (caption TikTok, username, skor, watermark) punya tepi tajam yang DIAM di tempat,
   // sedangkan isi video bergerak. Ambil beberapa frame, cari tepi tajam yang tetap, lalu ambil yang
   // bentuknya seperti baris tulisan. Hasil: kotak dalam koordinat video (0..1).
+  // Pencarian tulisan berat: tunggu dulu selama video sedang diputar (kecuali export sudah menunggu).
+  let blurJob = null, blurRush = false;
+  async function waitIdle() { while (!blurRush && (seq || !video.paused)) await new Promise((r) => setTimeout(r, 250)); }
   async function detectTextRects(m, t0, t1) {
+    await waitIdle();
     const v = document.createElement("video");
     v.muted = true; v.preload = "auto"; v.src = m.url;
     await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; setTimeout(r, 8000); }).catch(() => {});
@@ -1799,6 +1884,7 @@
     const lo = new Float32Array(AW * AH).fill(255), hi = new Float32Array(AW * AH);
     let got = 0;
     for (let k = 0; k < N; k++) {
+      await waitIdle();
       const t = a + (b - a) * (N === 1 ? 0.5 : k / (N - 1));
       await new Promise((r) => { const f = () => { v.removeEventListener("seeked", f); r(); }; v.addEventListener("seeked", f); v.currentTime = t; setTimeout(f, 3000); });
       let d;
@@ -1874,13 +1960,19 @@
       return { x: x / AW, y: y / AH, w: (x2 - x) / AW, h: (y2 - y) / AH };
     }).filter((r) => r.w * r.h < 0.3);
   }
-  async function autoBlurClips(clips, manual) {
+  function autoBlurClips(clips, manual) {
+    const p = (blurJob || Promise.resolve()).then(() => autoBlurRun(clips, manual));
+    blurJob = p.catch(() => {}); const mine = blurJob;
+    mine.then(() => { if (blurJob === mine) blurJob = null; });
+    return p;
+  }
+  async function autoBlurRun(clips, manual) {
     const row = document.createElement("div"); row.className = "upl";
     $("uploads").appendChild(row);
     let found = 0, nClips = 0;
     try {
       for (let i = 0; i < clips.length; i++) {
-        const c = clips[i], m = mediaOf(c); if (!m) continue;
+        const c = clips[i], m = mediaOf(c); if (!m || !state.clips.includes(c)) continue;
         row.innerHTML = `<span>🔍 Mencari tulisan di video ${i + 1}/${clips.length}…</span><div class="bar"><i style="width:${Math.round((i + 0.5) / clips.length * 100)}%"></i></div>`;
         const rects = await detectTextRects(m, c.in, c.out).catch(() => []);
         const b = blurOf(c); b.rects = rects; bump(c);
@@ -1903,10 +1995,12 @@
     if (!vids.length) { toast("File itu bukan video", "warn"); return; }
     let last = null, ok = 0;
     const newClips = [];
-    for (const f of vids) {
+    for (let f of vids) {
       const row = document.createElement("div");
       row.className = "upl"; row.innerHTML = `<span>${esc(f.name)}</span><div class="bar"><i style="width:60%"></i></div>`;
       $("uploads").appendChild(row);
+      // HP: salin dulu dari Galeri/Google Foto, supaya pemutaran tidak tersendat menunggu file dibaca
+      if (IS_PHONE && f.size < 200 * 1048576) { try { f = new File([await f.arrayBuffer()], f.name, { type: f.type }); } catch (_) {} }
       const url = URL.createObjectURL(f);
       const info = await thumbOf(url);
       row.remove();
@@ -1925,7 +2019,8 @@
     if (last) {
       let msg = `${ok} video ditambahkan`;
       if (S().auto_landscape) { const r = landscapeFirst(); if (r.moved) msg += ` · ${r.n} video landscape dipindah ke awal`; renderClips(); }
-      selectClip(last); toast(msg, "ok");
+      // mulai dari video baru yang paling atas, lalu lanjut dengan tombol "Video berikutnya"
+      selectClip((state.clips.find((c) => newClips.includes(c)) || {}).id || last); toast(msg, "ok");
       if (S().auto_blur_text) await autoBlurClips(newClips, false);
     }
   }
@@ -2077,7 +2172,7 @@
       for (const m of Object.values(state.media)) URL.revokeObjectURL(m.url);
       state.media = media;
       state.clips = rec.clips.filter((c) => media[c.media]); fxHist.length = 0; $("fxUndo").disabled = true;
-      state.settings = { ...DEFAULTS, ...rec.settings };
+      state.settings = mergeSettings(rec.settings || {});
       save();
       bsBuf = null; state.backsound = null; state.bsFile = null;
       musicBuf = null; state.music = null; state.musicFile = null;
@@ -2154,9 +2249,9 @@
     if (e.code === "Escape" && !$("draftModal").hidden) { $("draftModal").hidden = true; e.stopPropagation(); }
   }, true);
 
-  // simpan otomatis setiap ada perubahan (dicek tiap 5 detik, tidak saat export)
+  // simpan otomatis setiap ada perubahan (dicek tiap 5 detik, tidak saat export / video diputar)
   setInterval(() => {
-    if (draftBusy || (seq && seq.record) || !state.clips.length) return;
+    if (draftBusy || seq || !video.paused || !state.clips.length) return; // jangan ganggu pemutaran
     const sig = draftSig();
     if (sig !== lastSig) saveDraft({ auto: true });
   }, 5000);
@@ -2179,6 +2274,7 @@
   })();
 
   // ------------------------------------------------------------ mulai
+  updateClipGain();
   bindSettings(); applyTemplate(); renderClips(); renderAudioNames(); renderResults(); selectClip(null);
   Ranking.loadFonts();
   document.fonts && document.fonts.load('500 40px Montserrat').catch(() => {});
