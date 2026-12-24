@@ -587,3 +587,21 @@ body:not(.no-clips) .btn.add-btn { }
 #btnPrevClip { font-size: 20px; }
 #clipPos { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .stage.a9x16 { width: min(100%, calc(40vh * 9 / 16)); } }
+/* menu ukuran layar */
+.fit-bar { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px 0; }
+.fit-bar[hidden] { display: none; }
+.fit-bar .seg { display: flex; }
+.fit-bar .seg button, .fit-bar .btn { min-height: 40px; white-space: nowrap; }
+.stage.can-pan { cursor: grab; touch-action: pan-y; }
+.stage.a16x9.can-pan { touch-action: none; }
+.fit-opts { display: grid; gap: 8px; margin-top: 12px; }
+.fit-opts .btn { display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; min-height: 64px; }
+.fit-opts small { display: block; font-weight: 500; color: var(--muted); }
+.fit-ic { flex: none; width: 24px; height: 40px; border: 2px solid var(--accent); border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) center / 100% 34% no-repeat; }
+.fit-ic.fill { background: var(--accent); }
+.fit-ic.blur { background-color: rgba(61,220,132,.3); }
+@media (max-width: 760px) {
+  .fit-bar .seg { flex: 1; }
+  .fit-bar .seg button { flex: 1 1 auto; padding: 6px 8px; font-size: 13px; }
+  .stage.a9x16 { width: min(100%, calc(38vh * 9 / 16)); }
+}

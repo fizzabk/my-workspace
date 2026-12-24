@@ -8,12 +8,18 @@ window.FC = (() => {
 
   // ---------------------------------------------------------- video ke canvas
   function srcSize(v) { return [v.videoWidth || 16, v.videoHeight || 9]; }
+  // penuh layar. cw/ch: bagian lebar/tinggi yang berisi gambar (tanpa bar hitam bawaan), pan: 0 kiri/atas .. 1 kanan/bawah
+  function fillBox(W, H, vw, vh, fx) {
+    const cw = fx.cw || 1, ch = fx.ch || 1, p = fx.pan ?? 0.5, k = Math.max(W / (vw * cw), H / (vh * ch)), w = vw * k, h = vh * k;
+    return { x: (W - w * cw) * p - w * (1 - cw) / 2, y: (H - h * ch) * p - h * (1 - ch) / 2, w, h };
+  }
   // posisi video di bingkai (rumus yang sama dengan drawFit), untuk menampilkan video asli langsung
   function fitRect(W, H, v, mode, fx) {
     fx = fx || {};
-    const [vw, vh] = srcSize(v), k = (mode === "fill" ? Math.max : Math.min)(W / vw, H / vh), z = Math.max(1, fx.z || 1);
-    const w = vw * k, h = vh * k, fw = (fx.px ?? 0.5) * W, fh = (fx.py ?? 0.5) * H;
-    return { x: fw - (fw - (W - w) / 2) * z, y: fh - (fh - (H - h) / 2) * z, w: w * z, h: h * z, flip: !!fx.flip };
+    const [vw, vh] = srcSize(v), k = Math.min(W / vw, H / vh), z = Math.max(1, fx.z || 1);
+    const { x, y, w, h } = mode === "fill" ? fillBox(W, H, vw, vh, fx) : { x: (W - vw * k) / 2, y: (H - vh * k) / 2, w: vw * k, h: vh * k };
+    const fw = (fx.px ?? 0.5) * W, fh = (fx.py ?? 0.5) * H;
+    return { x: fw - (fw - x) * z, y: fh - (fh - y) * z, w: w * z, h: h * z, flip: !!fx.flip };
   }
   let blurCv = null, lite = false; // lite: pratinjau di HP, tanpa filter blur yang berat. Export selalu versi penuh.
   /* fx: { z: zoom (1 = normal), px, py: titik fokus zoom (0..1 dari bingkai), flip, filter: string CSS filter } */
@@ -21,10 +27,12 @@ window.FC = (() => {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     if (!v || !v.videoWidth) return;
     fx = fx || {};
+    const cw = fx.cw || 1, ch = fx.ch || 1;
     const z = Math.max(1, fx.z || 1), F = [(fx.px ?? 0.5) * W, (fx.py ?? 0.5) * H];
     const put = (x, y, w, h) => { // gambar video utama dengan zoom, cermin, dan warna
       const nx = F[0] - (F[0] - x) * z, ny = F[1] - (F[1] - y) * z, nw = w * z, nh = h * z;
       ctx.save();
+      if (mode === "blur" && (cw < 1 || ch < 1)) { ctx.beginPath(); ctx.rect(nx + nw * (1 - cw) / 2, ny + nh * (1 - ch) / 2, nw * cw, nh * ch); ctx.clip(); } // tanpa bar hitam bawaan
       if (fx.filter) ctx.filter = fx.filter;
       if (fx.flip) { ctx.translate(nx + nw / 2, 0); ctx.scale(-1, 1); ctx.drawImage(v, -nw / 2, ny, nw, nh); }
       else ctx.drawImage(v, nx, ny, nw, nh);
@@ -32,17 +40,17 @@ window.FC = (() => {
       return { x: nx, y: ny, w: nw, h: nh, flip: !!fx.flip };
     };
     const [vw, vh] = srcSize(v);
-    const cover = Math.max(W / vw, H / vh), contain = Math.min(W / vw, H / vh);
+    const contain = Math.min(W / vw, H / vh);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     if (mode === "fill") {
-      const w = vw * cover, h = vh * cover;
-      return put((W - w) / 2, (H - h) / 2, w, h);
+      const b = fillBox(W, H, vw, vh, fx);
+      return put(b.x, b.y, b.w, b.h);
     }
     if (mode === "blur") {
       const q = lite ? 32 : 10, bw = Math.round(W / q), bh = Math.round(H / q);
       if (!blurCv || blurCv.width !== bw || blurCv.height !== bh) blurCv = mk(bw, bh);
       const b = blurCv.getContext("2d");
-      const s = Math.max(bw / vw, bh / vh);
+      const s = Math.max(bw / (vw * cw), bh / (vh * ch));
       if (lite) {
         b.imageSmoothingQuality = "medium";
         b.drawImage(v, (bw - vw * s) / 2, (bh - vh * s) / 2, vw * s, vh * s);

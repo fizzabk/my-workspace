@@ -98,7 +98,7 @@
     const open = (id) => { const e = $(id); return e && !e.hidden; };
     if (open("fsView")) { $("fsClose").click(); return true; }
     if (open("expModal")) { if ($("emCancel").textContent === "Tutup") $("emCancel").click(); return true; } // export berjalan: jangan batal tak sengaja
-    for (const [m, b] of [["splitModal", "spCancel"], ["exportModal", "exClose"], ["draftModal", "draftClose"]]) if (open(m)) { $(b).click(); return true; }
+    for (const [m, b] of [["splitModal", "spCancel"], ["exportModal", "exClose"], ["draftModal", "draftClose"], ["fitModal", "fmClose"]]) if (open(m)) { $(b).click(); return true; }
     if (open("paintBadge")) { $("paintDone").click(); return true; }
     if (open("pickBadge")) { $("pickCancel").click(); return true; }
     if ($("btnSeq").classList.contains("live")) { $("btnSeq").click(); return true; }

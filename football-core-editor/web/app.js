@@ -164,7 +164,7 @@
     if (!b || b.dataset.tpl === S().template) return;
     if (seq) stopSequence();
     state.settings.template = b.dataset.tpl;
-    applyTemplate(); renderClips(); save();
+    applyTemplate(); renderClips(); selectClip(selId, true); save();
     toast(isRank() ? "Template Ranking Top 5 (Shorts 9:16) aktif" : "Template Jeda Football Core aktif");
   });
   function applyTemplate() {
@@ -222,12 +222,17 @@
   function setAspect(a) {
     aspect = a;
     for (const x of $("aspectSeg").children) x.classList.toggle("on", x.dataset.aspect === a);
-    applyStageLook();
+    applyStageLook(); updateFitBar();
   }
   $("aspectSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-aspect]"); if (b) setAspect(b.dataset.aspect); });
 
   // ------------------------------------------------------------ stage (canvas)
   const fitFor = (f) => (isRank() ? S().rk_fit : (S()["fit_" + f] || "fit"));
+  // pilihan layar per klip ("Penuh layar" dll.) didahulukan dari pengaturan template
+  const fitOf = (c, f) => (c && c.fits && c.fits[f]) || fitFor(f);
+  const aspectOf = (c) => { const m = mediaOf(c); return (m && (m.cAspect || m.w / m.h)) || 0; };
+  const needsFit = (c, f) => { const a = aspectOf(c); return a > 0 && (f === "9x16" ? a > 0.75 : a < 1.4); }; // bentuk video beda dengan layar
+  const setFit = (c, f, v) => { c.fits = { ...c.fits, [f]: v }; };
   let forceGapStyle = null; // dipakai saat export Shorts hasil pecahan video long
   function gapStyleFor(f) {
     if (isRank()) return "plain";
@@ -276,7 +281,7 @@
     if (IS_PHONE && o.mode === "clip" && !o.blur && !o.edge && !(o.fx && o.fx.filter) && o.video.videoWidth) {
       const r = FC.fitRect(W, H, o.video, o.fit, o.fx), k = cvs.offsetWidth / W;
       const full = r.x <= 1 && r.y <= 1 && r.x + r.w >= W - 1 && r.y + r.h >= H - 1;
-      if (k && (o.fit !== "blur" || full)) {
+      if (k && (o.fit !== "blur" || (full && !(o.fx && (o.fx.cw < 1 || o.fx.ch < 1))))) {
         if (o.onRect) o.onRect(r);
         showDirect(cvs, o.video, { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k, flip: r.flip });
         FC.overlay(ctx, W, H, o);
@@ -291,8 +296,8 @@
     if (!dirty && (video.paused ? !video.seeking && frameNo % 20 : !hasNewFrame(video))) return;
     dirty = false;
     paintCanvas(sc, {
-      tpl: S().template, mode: c ? "clip" : "none", video, fit: fitFor(aspect), S: S(), vertical: aspect === "9x16",
-      gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo, fx: c ? renderFx(c, video.currentTime) : null,
+      tpl: S().template, mode: c ? "clip" : "none", video, fit: fitOf(c, aspect), S: S(), vertical: aspect === "9x16",
+      gapStyle: gapStyleFor(aspect), edge: 0, f: frameNo, fx: c ? renderFx(c, video.currentTime, aspect) : null,
       blur: c ? blurOpt(c, paintMode) : null, onRect: (r) => { lastRect = r; },
       textOnClips: textOnClipsFor(aspect), lite: IS_PHONE,
       rank: { clips: state.clips, index: Math.max(0, state.clips.indexOf(c)) },
@@ -305,7 +310,7 @@
   const speedOf = (c) => fxOf(c).speed || 1;
   const lenOf = (c) => Math.max(0, c.out - c.in) / speedOf(c); // durasi di hasil akhir
   const smooth = (x) => x * x * (3 - 2 * x);
-  function renderFx(c, t) {
+  function renderFx(c, t, fmt) {
     const f = fxOf(c), Z = f.zoom;
     const span = Math.max(0.001, c.out - c.in);
     const p = clamp((t - c.in) / span, 0, 1), el = Math.max(0, (t - c.in) / f.speed);
@@ -319,7 +324,14 @@
     if (f.con !== 100) fl.push(`contrast(${f.con / 100})`);
     if (f.sat !== 100) fl.push(`saturate(${f.sat / 100})`);
     if (S().hd_look) fl.push("contrast(1.06) saturate(1.12)");
-    return { z, px: f.px, py: f.py, flip: f.flip, filter: fl.join(" ") };
+    const out = { z, px: f.px, py: f.py, flip: f.flip, filter: fl.join(" ") };
+    if (c.fits && (c.fits[fmt] === "fill" || c.fits[fmt] === "blur")) { // ukur dari ISI video (bar hitam bawaan file dibuang)
+      const m = mediaOf(c), a = m ? m.w / m.h : 0, k = a ? aspectOf(c) / a : 1;
+      out.pan = c.pan ?? 0.5; 
+      // dilebihkan 4% supaya tidak tersisa garis hitam di tepi
+      out.cw = k < 0.97 ? k * 0.96 : 1; out.ch = 1 / k < 0.97 ? 0.96 / k : 1;
+    }
+    return out;
   }
   const textOnClipsFor = (f) => (f === "9x16" ? !!S().text_on_clips_9x16 : !!S().text_on_clips);
 
@@ -406,8 +418,66 @@
     $("clipNav").hidden = n < 2 || i < 0;
     $("btnPrevClip").disabled = i <= 0;
     $("clipPos").textContent = `${i + 1} / ${n}`;
+    updateFitBar();
     $("btnNextClip").textContent = i < n - 1 ? "Video berikutnya ›" : "✓ Selesai, Export";
   }
+  // ---- menu ukuran layar: muncul sendiri kalau bentuk video beda dengan layar (mis. video 16:9 di layar 9:16)
+  const FIT_MSG = { fill: "Penuh layar. Geser video kiri–kanan untuk atur bagian yang tampil", fit: "Video utuh dengan bar hitam", blur: "Video utuh dengan latar blur" };
+  function updateFitBar() {
+    const c = sel(), show = !!c && needsFit(c, aspect), v = c ? fitOf(c, aspect) : "";
+    $("fitBar").hidden = !show;
+    for (const b of $("fitSeg").children) b.classList.toggle("on", b.dataset.fit === v);
+    $("fitAll").hidden = state.clips.filter((x) => needsFit(x, aspect)).length < 2;
+    stage.classList.toggle("can-pan", canPan());
+  }
+  function canPan() { const c = sel(); return !!c && !paintMode && !pickMode && !seq && needsFit(c, aspect) && !!(c.fits && c.fits[aspect] === "fill"); }
+  function afterFit(v) { updateFitBar(); markDirty(); if (v) toast(FIT_MSG[v], "ok"); }
+  $("fitSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-fit]"), c = sel();
+    if (!b || !c) return;
+    if (seq) stopSequence();
+    setFit(c, aspect, b.dataset.fit); afterFit(b.dataset.fit);
+  });
+  $("fitAll").onclick = () => {
+    const c = sel(); if (!c) return;
+    const v = fitOf(c, aspect), all = state.clips.filter((x) => needsFit(x, aspect));
+    for (const x of all) setFit(x, aspect, v);
+    afterFit(); toast(`Diterapkan ke ${all.length} klip`, "ok");
+  };
+  let fitClips = [];
+  function askFit(clips) { // langsung ditanyakan setelah impor
+    fitClips = clips.filter((c) => needsFit(c, aspect));
+    if (!fitClips.length) return;
+    const wide = aspect === "9x16";
+    $("fmTitle").textContent = `${fitClips.length} video ${wide ? "landscape" : "portrait"} di layar ${wide ? "9:16" : "16:9"}`;
+    $("fitModal").hidden = false;
+  }
+  const closeFit = () => { $("fitModal").hidden = true; };
+  $("fmClose").onclick = closeFit;
+  $("fitModal").addEventListener("click", (e) => {
+    if (e.target.id === "fitModal") { closeFit(); return; }
+    const b = e.target.closest("button[data-fit]"); if (!b) return;
+    for (const c of fitClips) setFit(c, aspect, b.dataset.fit);
+    closeFit(); afterFit(b.dataset.fit);
+  });
+  document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !$("fitModal").hidden) { closeFit(); e.stopPropagation(); } }, true);
+  // geser video di layar saat "Penuh layar"
+  let pan = null;
+  stage.addEventListener("pointerdown", (e) => {
+    if (!canPan() || e.target.closest("button, label")) return;
+    const c = sel();
+    pan = { c, x: e.clientX, y: e.clientY, p: c.pan ?? 0.5 };
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!pan || !lastRect) return;
+    const box = stage.getBoundingClientRect(), k = box.width / sc.width, f = renderFx(pan.c, video.currentTime, aspect);
+    const overX = (lastRect.w * f.cw) * k - box.width, overY = (lastRect.h * f.ch) * k - box.height;
+    const d = overX > overY ? (e.clientX - pan.x) / overX : (e.clientY - pan.y) / Math.max(1, overY);
+    pan.c.pan = clamp(pan.p - d, 0, 1); markDirty();
+  });
+  for (const ev of ["pointerup", "pointercancel"]) stage.addEventListener(ev, () => { pan = null; });
+
   function goClip(d) {
     const i = state.clips.indexOf(sel()), c = state.clips[i + d];
     if (i < 0) return;
@@ -788,9 +858,9 @@
   function draw(s, it, edge, t) {
     const cvs = s.canvas;
     (s.record ? (c, o) => FC.compose(c.getContext("2d"), c.width, c.height, o) : paintCanvas)(cvs, {
-      tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitFor(s.fmt), S: S(),
+      tpl: S().template, mode: it.gap ? "gap" : "clip", video: s.cur, fit: fitOf(it.clip, s.fmt), S: S(),
       vertical: s.fmt === "9x16", gapStyle: gapStyleFor(s.fmt), edge, f: frameNo,
-      fx: it.gap ? null : renderFx(it.clip._src || it.clip, t), textOnClips: textOnClipsFor(s.fmt),
+      fx: it.gap ? null : renderFx(it.clip._src || it.clip, t, s.fmt), textOnClips: textOnClipsFor(s.fmt),
       blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false), lite: IS_PHONE && !s.record,
       rank: { clips: state.clips, index: it.i },
     });
@@ -1049,9 +1119,9 @@
         if ((prevGap && (ts - c.in) / sp < e) || (nextGap && (c.out - ts) / sp < e)) edge = 1;
       }
       FC.compose(ctx, W, H, {
-        tpl: S().template, mode: it.gap ? "gap" : "clip", video: el, fit: fitFor(fmt), S: S(),
+        tpl: S().template, mode: it.gap ? "gap" : "clip", video: el, fit: fitOf(it.clip, fmt), S: S(),
         vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, f: n,
-        fx: it.gap ? null : renderFx(it.clip._src || it.clip, ts), textOnClips: textOnClipsFor(fmt),
+        fx: it.gap ? null : renderFx(it.clip._src || it.clip, ts, fmt), textOnClips: textOnClipsFor(fmt),
         blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
         rank: { clips: state.clips, index: it.i },
       });
@@ -2021,6 +2091,7 @@
       if (S().auto_landscape) { const r = landscapeFirst(); if (r.moved) msg += ` · ${r.n} video landscape dipindah ke awal`; renderClips(); }
       // mulai dari video baru yang paling atas, lalu lanjut dengan tombol "Video berikutnya"
       selectClip((state.clips.find((c) => newClips.includes(c)) || {}).id || last); toast(msg, "ok");
+      askFit(newClips);
       if (S().auto_blur_text) await autoBlurClips(newClips, false);
     }
   }

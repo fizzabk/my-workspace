@@ -75,6 +75,15 @@
       </div>
     </div>
 
+    <div id="fitBar" class="fit-bar" hidden>
+      <div class="seg" id="fitSeg" role="group" aria-label="Ukuran video di layar">
+        <button type="button" data-fit="fill">⛶ Penuh layar</button>
+        <button type="button" data-fit="fit">Utuh</button>
+        <button type="button" data-fit="blur">Latar blur</button>
+      </div>
+      <button id="fitAll" class="btn sm" type="button" title="Pakai pilihan ini untuk semua klip yang bentuknya beda dengan layar">Ke semua</button>
+    </div>
+
     <div class="stage-wrap">
       <div id="stage" class="stage a9x16">
         <div id="vids" class="vids" aria-hidden="true">
@@ -525,6 +534,21 @@
     </div>
     <div class="ex-foot">
       <button id="btnFs2" class="btn ghost">⛶ Tonton dulu di layar penuh</button>
+    </div>
+  </div>
+</div>
+
+<div id="fitModal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="fmTitle">
+    <div class="ex-head">
+      <h2 id="fmTitle">Video landscape di layar 9:16</h2>
+      <button id="fmClose" class="fs-x sm-x" type="button" aria-label="Tutup">✕</button>
+    </div>
+    <p class="muted">Mau ditampilkan bagaimana? Bisa diubah lagi per klip.</p>
+    <div class="fit-opts">
+      <button type="button" class="btn" data-fit="fill"><i class="fit-ic fill"></i><span><b>Penuh layar</b><small>Video memenuhi layar, pinggirnya terpotong</small></span></button>
+      <button type="button" class="btn" data-fit="fit"><i class="fit-ic"></i><span><b>Utuh + bar hitam</b><small>Seluruh video terlihat</small></span></button>
+      <button type="button" class="btn" data-fit="blur"><i class="fit-ic blur"></i><span><b>Utuh + latar blur</b><small>Bar hitam diganti video buram</small></span></button>
     </div>
   </div>
 </div>
