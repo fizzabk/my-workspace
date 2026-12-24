@@ -14,7 +14,7 @@
     glitch_center_text: "Quicklaugh27", glitch_center_size: 140, glitch_show_caption: false,
     glitch_intensity: 1, glitch_edge: 0.2,
     watermark_text: "Quicklaugh27", watermark_pos: "tr", watermark_size: 30, watermark_opacity: 0.7,
-    quality: "terbaik", resolution: "1080", hd_look: false,
+    quality: "terbaik", resolution: "1080", fps: 60, hd_look: false,
     rk_title1: "RANKING", rk_title2: "FOOTBALL CORE", rk_color1: "#ffffff", rk_color2: "#ff2b3d",
     rk_title_font: "barlow", rk_title_size: 94, rk_title_y: 14,
     rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
@@ -35,6 +35,7 @@
     return s;
   }
   const IS_PHONE = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)").matches;
+  if (IS_PHONE) DEFAULTS.fps = 30;
   let state = { media: {}, clips: [], settings: loadSettings(), backsound: null, music: null };
   let selId = null, aspect = "9x16", seq = null, frameNo = 0;
   let paintMode = false, lastRect = null, brushErase = false, painting = null; // kuas blur
@@ -83,7 +84,7 @@
     $("browserWarn").hidden = false;
     $("browserWarn").textContent = "Browser ini hanya bisa menyimpan export sebagai WebM. YouTube tetap menerimanya, tapi untuk MP4 pakai Chrome/Edge versi terbaru.";
   }
-  $("codecInfo").textContent = (typeof VideoEncoder !== "undefined" && window.Mp4Muxer) ? "Export dirender per frame (MP4 H.264): gambar mulus 60 fps dan suara selalu sinkron, berapa pun kecepatan laptop." : canRecord ? `Format file export di browser ini: ${EXT.toUpperCase()}${EXT === "mp4" ? " (H.264 + AAC)" : ""}.` : "";
+  $("codecInfo").textContent = (typeof VideoEncoder !== "undefined" && window.Mp4Muxer) ? "Export dirender per frame (MP4 H.264): gambar mulus dan suara selalu sinkron, berapa pun kecepatan laptop." : canRecord ? `Format file export di browser ini: ${EXT.toUpperCase()}${EXT === "mp4" ? " (H.264 + AAC)" : ""}.` : "";
 
   let downloadsP = null;
   function downloads() {
@@ -173,8 +174,6 @@
     document.querySelectorAll("[data-tpl]").forEach((el) => { if (!el.closest("#tplSwitch")) el.hidden = el.dataset.tpl !== t; });
     $("aspectSeg").hidden = t === "ranking";
     if (t === "ranking") setAspect("9x16");
-    $("exp9Label").textContent = t === "ranking" ? "Export Shorts 9:16" : "Export 9:16";
-    $("exp9Sub").textContent = t === "ranking" ? "Template Ranking · 60 fps" : "Shorts / Reels / TikTok · 60 fps";
     $("rankHint").hidden = t !== "ranking";
     applyStageLook();
   }
@@ -915,7 +914,7 @@
 
   // ------------------------------------------------------------ export (rekam canvas)
   function exportDims(f) {
-    const k = S().resolution === "1440" ? 4 / 3 : 1;
+    const k = S().resolution === "1440" ? 4 / 3 : S().resolution === "720" ? 2 / 3 : 1;
     const [w, h] = f === "9x16" ? [1080, 1920] : [1920, 1080];
     return [Math.round(w * k / 2) * 2, Math.round(h * k / 2) * 2];
   }
@@ -936,7 +935,6 @@
   // ------------------------------------------------------------ export render per frame (WebCodecs)
   // Video digambar frame demi frame dengan cap waktu pasti (bukan rekam layar), suara dirakit
   // terpisah di timeline yang sama (OfflineAudioContext). Hasil: tidak patah dan suara selalu sinkron.
-  const OFF_FPS = 60;
   const OFF_BITRATE = { terbaik: 20e6, tinggi: 12e6, cepat: 6e6 }; // untuk 1080p60
   const CAN_OFFLINE = typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" &&
     typeof VideoFrame !== "undefined" && typeof AudioData !== "undefined" && typeof OfflineAudioContext !== "undefined" &&
@@ -949,12 +947,89 @@
     mediaAudio.set(m.id, buf);
     return buf;
   }
-  async function pickVideoCodec(W, H, bitrate) {
-    for (const codec of ["avc1.640033", "avc1.640034", "avc1.4d0033", "avc1.42e033"]) {
-      for (const hw of ["prefer-hardware", "no-preference"]) {
-        const cfg = { codec, width: W, height: H, bitrate, framerate: OFF_FPS, bitrateMode: "variable", latencyMode: "quality", hardwareAcceleration: hw, avc: { format: "avc" } };
-        try { const r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) return cfg; } catch (_) {}
+  // Encoder HP berbeda-beda: ada yang menolak 60 fps, level tinggi, atau ukuran yang bukan kelipatan 16 (1080!).
+  // Jadi tiap setelan DICOBA sungguhan dulu, dari yang diminta sampai yang paling ringan, dan dipakai yang berhasil.
+  const pad16 = (n) => Math.ceil(n / 16) * 16;
+  function encoderPlans(W, H, fps) {
+    const sizes = [[W, H, fps]], small = Math.min(W, H);
+    if (fps > 30) sizes.push([W, H, 30]);
+    if (small > 1080) sizes.push([Math.round(W * 1080 / small), Math.round(H * 1080 / small), 30]);
+    if (small > 720) sizes.push([Math.round(W * 720 / small), Math.round(H * 720 / small), 30]);
+    const out = [];
+    for (const [w, h, f] of sizes) {
+      const big = w * h * f > 1920 * 1088 * 60, lv = big ? "33" : "2a";
+      const base = OFF_BITRATE[S().quality] || OFF_BITRATE.terbaik;
+      const bitrate = Math.round(base * Math.max(0.3, w * h / (1920 * 1080)) * (f > 30 ? 1 : 0.7));
+      for (const [codec, hw, mode, lat] of [["avc1.6400" + lv, "prefer-hardware", "variable", "quality"], ["avc1.6400" + lv, "no-preference", "variable", "quality"],
+        ["avc1.4d00" + lv, "no-preference", "variable", "quality"], ["avc1.42e0" + lv, "no-preference", "constant", "realtime"], ["avc1.42e0" + lv, "prefer-software", "variable", "quality"]]) {
+        const cfg = { codec, bitrate, framerate: f, bitrateMode: mode, latencyMode: lat, hardwareAcceleration: hw, avc: { format: "avc" } };
+        out.push({ w, h, fps: f, mux: "avc", cfg: { ...cfg, width: w, height: h } });
+        if (w % 16 || h % 16) out.push({ w, h, fps: f, mux: "avc", pad: true, cfg: { ...cfg, width: pad16(w), height: pad16(h) } });
       }
+    }
+    // jalan terakhir: VP9 lewat prosesor, selalu tersedia di mesin Chrome
+    const [w, h] = sizes[sizes.length - 1];
+    out.push({ w, h, fps: 30, mux: "vp9", cfg: { codec: "vp09.00.40.08", width: w, height: h, bitrate: 6e6, framerate: 30, bitrateMode: "variable", latencyMode: "realtime" } });
+    return out;
+  }
+  // Ukuran dilebihkan ke kelipatan 16, lalu kelebihannya dipotong lewat "cropping" di header H.264 (SPS): hasil tetap pas 1080.
+  function cropAvcC(desc, right, bottom) {
+    try {
+      const d = desc instanceof ArrayBuffer ? new Uint8Array(desc) : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
+      const len = (d[6] << 8) | d[7], sps = d.subarray(8, 8 + len), raw = [];
+      for (let i = 0; i < sps.length; i++) { if (i > 1 && sps[i] === 3 && !sps[i - 1] && !sps[i - 2]) continue; raw.push(sps[i]); }
+      const bits = raw.map((x) => x.toString(2).padStart(8, "0")).join("");
+      let p = 32;
+      const u = (n) => { p += n; return parseInt(bits.slice(p - n, p), 2); };
+      const ue = () => { let z = 0; while (bits[p] === "0") { z++; p++; if (z > 31) throw 0; } p++; return z ? (1 << z) - 1 + u(z) : 0; };
+      ue();
+      if ([100, 110, 122, 244].includes(raw[1])) { if (ue() === 3) return null; ue(); ue(); u(1); if (u(1)) return null; }
+      ue();
+      const poc = ue();
+      if (poc === 0) ue(); else if (poc === 1) { u(1); ue(); ue(); for (let n = ue(); n > 0; n--) ue(); }
+      ue(); u(1); ue(); ue();
+      if (!u(1)) return null; // interlaced: tidak dipakai
+      u(1);
+      const at = p; let c = [0, 0, 0, 0];
+      if (u(1)) c = [ue(), ue(), ue(), ue()];
+      // encoder sudah memotong sendiri: jangan dipotong dua kali
+      const e = (v) => { const b = (v + 1).toString(2); return "0".repeat(b.length - 1) + b; };
+      let nb = bits.slice(0, at) + "1" + e(c[0]) + e(Math.max(c[1], right / 2)) + e(c[2]) + e(Math.max(c[3], bottom / 2)) + bits.slice(p, bits.lastIndexOf("1") + 1);
+      nb = nb.padEnd(Math.ceil(nb.length / 8) * 8, "0");
+      const out = [];
+      for (let i = 0, z = 0; i < nb.length; i += 8) { const v = parseInt(nb.slice(i, i + 8), 2); if (z >= 2 && v <= 3) { out.push(3); z = 0; } out.push(v); z = v ? 0 : z + 1; }
+      return new Uint8Array([...d.subarray(0, 6), out.length >> 8, out.length & 255, ...out, ...d.subarray(8 + len)]);
+    } catch (_) { return null; }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function tryEncoder(pl) {
+    let enc = null, err = null, chunks = 0, desc = null;
+    try {
+      if (!(await VideoEncoder.isConfigSupported(pl.cfg)).supported) return false;
+      const { width, height, framerate } = pl.cfg, cv = document.createElement("canvas");
+      cv.width = width; cv.height = height;
+      const x = cv.getContext("2d");
+      enc = new VideoEncoder({ output: (_, m) => { chunks++; if (m && m.decoderConfig && m.decoderConfig.description) desc = m.decoderConfig.description; }, error: (e) => { err = e; } });
+      enc.configure(pl.cfg);
+      for (let i = 0; i < 4 && !err; i++) {
+        x.fillStyle = `hsl(${i * 80} 60% 50%)`; x.fillRect(0, 0, width, height);
+        const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / framerate), duration: Math.round(1e6 / framerate) });
+        enc.encode(vf, { keyFrame: i === 0 }); vf.close();
+      }
+      const fl = enc.flush(); fl.catch(() => {});
+      let ok = false; fl.then(() => { ok = true; }, (e) => { err = err || e; });
+      for (let w = 0; !ok && !err && w < 5000; w += 20) await sleep(20); // berhenti begitu encoder menolak
+      if (!ok || err || !chunks || (pl.mux === "avc" && !desc)) return false;
+      return !pl.pad || !!cropAvcC(desc, pl.cfg.width - pl.w, pl.cfg.height - pl.h);
+    } catch (_) { return false; }
+    finally { try { if (enc && enc.state !== "closed") enc.close(); } catch (_) {} if (IS_PHONE) await sleep(120); } // beri waktu HP melepas encoder
+  }
+  const goodPlan = new Map(); // setelan yang sudah terbukti jalan di HP ini
+  async function pickEncoder(W, H, fps, from, s) {
+    const plans = encoderPlans(W, H, fps), key = [W, H, fps].join();
+    for (let i = Math.max(from, goodPlan.get(key) || 0); i < plans.length; i++) {
+      if (s.stopped) return null;
+      if (await tryEncoder(plans[i])) { goodPlan.set(key, i); return { ...plans[i], i }; }
     }
     return null;
   }
@@ -1045,12 +1120,12 @@
     await Promise.race([p, new Promise((r) => setTimeout(r, 5000))]);
   }
 
-  async function renderOffline(fmt, cvs) {
+  async function renderOffline(fmt, cvs, from = 0) {
     const items = buildSeq(fmt);
     const starts = [];
     let acc = 0;
     for (const it of items) { starts.push(acc); acc += it.gap ? it.dur : lenOf(it.clip); }
-    const total = acc, nFrames = Math.max(1, Math.round(total * OFF_FPS));
+    const total = acc;
     const s = { items, k: -1, fmt, record: true, offline: true, canvas: cvs, cur: vA, other: vB, paused: false, stopped: false,
       total, elapsed: 0, frames: 0, recTime: 0, resolve: () => {}, ready: new Map() };
     seq = s;
@@ -1058,11 +1133,15 @@
     vA.pause(); vB.pause();
     const muted = [vA.muted, vB.muted];
     vA.muted = vB.muted = true;
-    const W = cvs.width, H = cvs.height;
-    const k = S().resolution === "1440" ? 1.8 : 1;
-    const vcfg = await pickVideoCodec(W, H, Math.round((OFF_BITRATE[S().quality] || OFF_BITRATE.terbaik) * k));
+    if (IS_PHONE) { vB.removeAttribute("src"); vB.load(); await sleep(150); } // HP: cukup satu decoder, sisakan jatah untuk encoder
+    $("emMsg").textContent = "Menyiapkan encoder…";
+    const [W0, H0] = exportDims(fmt);
+    const plan = await pickEncoder(W0, H0, S().fps, from, s);
+    if (s.stopped) { vA.muted = muted[0]; vB.muted = muted[1]; return { blob: null, s }; }
     const acfg = await pickAudioCodec();
-    if (!vcfg || !acfg) { vA.muted = muted[0]; vB.muted = muted[1]; return { fallback: true, s }; }
+    if (plan) { s.plan = plan; cvs.width = plan.w; cvs.height = plan.h; showExportInfo(plan.w, plan.h, plan.fps); }
+    const W = cvs.width, H = cvs.height, OFF_FPS = plan ? plan.fps : 30, nFrames = Math.max(1, Math.round(total * OFF_FPS));
+    if (!plan || !acfg) { vA.muted = muted[0]; vB.muted = muted[1]; return { fallback: true, s }; }
 
     $("emMsg").textContent = "Menyiapkan suara…";
     s.bs = await backsoundBuffer().catch(() => null);
@@ -1075,13 +1154,19 @@
     const writer = blobWriter();
     const muxer = new Mp4Muxer.Muxer({
       target: new Mp4Muxer.StreamTarget({ onData: writer.onData, chunked: true }),
-      video: { codec: "avc", width: W, height: H, frameRate: OFF_FPS },
+      video: { codec: plan.mux, width: W, height: H, frameRate: OFF_FPS },
       audio: { codec: acfg.mux, numberOfChannels: 2, sampleRate: 48000 },
       fastStart: false, firstTimestampBehavior: "offset",
     });
     let encErr = null;
-    const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
-    venc.configure(vcfg);
+    const pcv = plan.pad ? document.createElement("canvas") : null, pcx = pcv && pcv.getContext("2d");
+    if (pcv) { pcv.width = plan.cfg.width; pcv.height = plan.cfg.height; }
+    const venc = new VideoEncoder({ output: (c, m) => {
+      if (pcv && m && m.decoderConfig && m.decoderConfig.description)
+        m = { ...m, decoderConfig: { ...m.decoderConfig, codedWidth: W, codedHeight: H, description: cropAvcC(m.decoderConfig.description, pcv.width - W, pcv.height - H) || m.decoderConfig.description } };
+      muxer.addVideoChunk(c, m);
+    }, error: (e) => { encErr = e; } });
+    venc.configure(plan.cfg);
     const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { encErr = e; } });
     aenc.configure(acfg.cfg);
 
@@ -1093,7 +1178,8 @@
       d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
       const ad = new AudioData({ format: "f32-planar", sampleRate: SR, numberOfFrames: n, numberOfChannels: CH, timestamp: Math.round(i * 1e6 / SR), data: d });
       aenc.encode(ad); ad.close();
-      if (aenc.encodeQueueSize > 20) await new Promise((r) => aenc.addEventListener("dequeue", r, { once: true }));
+      while (aenc.encodeQueueSize > 20 && !encErr) await Promise.race([new Promise((r) => aenc.addEventListener("dequeue", r, { once: true })), sleep(500)]);
+      if (encErr) break;
     }
 
     const snap = document.createElement("canvas"), sctx = snap.getContext("2d");
@@ -1109,7 +1195,7 @@
     let n = 0, last = null, dropped = 0;
     const t0 = performance.now();
     const itemAt = (fi) => { const t = (fi + 0.5) / OFF_FPS; let j = 0; while (j + 1 < items.length && starts[j + 1] <= t) j++; return j; };
-    const drain = async () => { while (venc.encodeQueueSize > 6) await new Promise((r) => venc.addEventListener("dequeue", r, { once: true })); };
+    const drain = async () => { while (venc.encodeQueueSize > 6 && !encErr) await Promise.race([new Promise((r) => venc.addEventListener("dequeue", r, { once: true })), sleep(500)]); };
     const emit = (j, el, ts) => {
       const it = items[j];
       let edge = 0;
@@ -1120,12 +1206,18 @@
       }
       FC.compose(ctx, W, H, {
         tpl: S().template, mode: it.gap ? "gap" : "clip", video: el, fit: fitOf(it.clip, fmt), S: S(),
-        vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, f: n,
+        vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, f: Math.round(n * 60 / OFF_FPS),
         fx: it.gap ? null : renderFx(it.clip._src || it.clip, ts, fmt), textOnClips: textOnClipsFor(fmt),
         blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
         rank: { clips: state.clips, index: it.i },
       });
-      const vf = new VideoFrame(cvs, { timestamp: Math.round(n * 1e6 / OFF_FPS), duration: Math.round(1e6 / OFF_FPS) });
+      if (encErr) throw encErr;
+      if (pcv) { // isi kelebihan tepi dengan ulangan baris/kolom terakhir (nanti dipotong)
+        if (pcv.height > H) pcx.drawImage(cvs, 0, H - 1, W, 1, 0, H, W, pcv.height - H);
+        if (pcv.width > W) pcx.drawImage(cvs, W - 1, 0, 1, H, W, 0, pcv.width - W, H);
+        pcx.drawImage(cvs, 0, 0);
+      }
+      const vf = new VideoFrame(pcv || cvs, { timestamp: Math.round(n * 1e6 / OFF_FPS), duration: Math.round(1e6 / OFF_FPS) });
       venc.encode(vf, { keyFrame: n % (OFF_FPS * 2) === 0 });
       vf.close();
       if (pctx && n % 6 === 0) pctx.drawImage(cvs, 0, 0, pv.width, pv.height);
@@ -1210,7 +1302,7 @@
         }
         el.pause();
         s.rate = rate;
-        [s.cur, s.other] = [s.other, s.cur];
+        if (!IS_PHONE) [s.cur, s.other] = [s.other, s.cur];
       }
       if (encErr) throw encErr;
       if (s.stopped) { try { venc.close(); aenc.close(); } catch (_) {} return { blob: null, s }; }
@@ -1218,8 +1310,9 @@
       await venc.flush(); await aenc.flush();
       muxer.finalize();
       s.recTime = (performance.now() - t0) / 1000; s.dropped = dropped;
+      if (encErr) throw encErr;
       return { blob: writer.blob("video/mp4"), s };
-    } finally {
+    } catch (e) { throw encErr || e; } finally {
       vA.pause(); vB.pause();
       vA.muted = muted[0]; vB.muted = muted[1];
       vA.playbackRate = vB.playbackRate = 1;
@@ -1231,7 +1324,11 @@
   function progress(s) {
     const p = s.total ? clamp(s.elapsed / s.total, 0, 1) : 0;
     $("emBar").style.width = (p * 100).toFixed(1) + "%";
-    if (!s.paused) $("emMsg").textContent = `${fmt(s.elapsed)} / ${fmt(s.total)} · ${Math.round(p * 100)}%`;
+    if (s.paused) return;
+    s.t0 = s.t0 || performance.now();
+    const run = (performance.now() - s.t0) / 1000, left = p > 0.04 && run > 3 ? run / p * (1 - p) : 0;
+    $("emPct").textContent = Math.round(p * 100) + "%";
+    $("emMsg").textContent = left ? `Sisa sekitar ${left < 60 ? Math.ceil(left) + " detik" : Math.ceil(left / 60) + " menit"}` : "Sedang diexport…";
   }
   document.addEventListener("visibilitychange", () => {
     const s = seq;
@@ -1245,18 +1342,29 @@
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
     if (seq && !seq.record) stopSequence();
     if (paintMode) setPaint(false);
-    $("exSub").textContent = `${state.clips.length} klip · ${isRank() ? "template Ranking" : "template Jeda Football Core"} · 60 fps`;
+    exFmt = isRank() ? "9x16" : aspect;
+    updateExportUI();
     updateLoopUI(); renderResults();
     $("exportModal").hidden = false;
   }
+  let exFmt = "9x16";
+  function updateExportUI() {
+    const on = (id, v) => { for (const b of $(id).children) b.classList.toggle("on", b.dataset.v === String(v)); };
+    on("exFmt", exFmt); on("exRes", S().resolution); on("exFps", S().fps);
+    $("exFmtRow").hidden = isRank(); $("exSplit").hidden = isRank();
+    const tot = buildSeq(exFmt).reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0);
+    const mb = (OFF_BITRATE[S().quality] || OFF_BITRATE.terbaik) * ({ 720: 0.45, 1440: 1.8 }[S().resolution] || 1) * (S().fps > 30 ? 1 : 0.7) * tot / 8e6;
+    $("exSub").textContent = `${state.clips.length} klip jadi 1 video · ${fmt(tot).split(".")[0]} · maks. ± ${Math.max(1, Math.round(mb))} MB`;
+  }
+  for (const [id, fn] of [["exFmt", (v) => { exFmt = v; }], ["exRes", (v) => { S().resolution = v; $("s_resolution").value = v; }], ["exFps", (v) => { S().fps = parseInt(v, 10); }]])
+    $(id).addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) { fn(b.dataset.v); updateExportUI(); save(); } });
+  $("exGo").onclick = () => { closeExportMenu(); startExport(exFmt); };
+  $("exSplit").onclick = () => { closeExportMenu(); openSplit(); };
   function closeExportMenu() { $("exportModal").hidden = true; }
   $("btnExport").onclick = openExportMenu;
   $("exClose").onclick = closeExportMenu;
   $("exportModal").addEventListener("click", (e) => { if (e.target.id === "exportModal") closeExportMenu(); });
   document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !$("exportModal").hidden) { closeExportMenu(); e.stopPropagation(); } }, true);
-  document.querySelectorAll(".btn.export").forEach((b) => {
-    b.onclick = () => { closeExportMenu(); (b.dataset.format === "16x9" && !isRank() ? openSplit() : startExport(b.dataset.format)); };
-  });
 
   // ---- bagian bersama: siapkan, rekam satu video, beri nama, catatan kualitas
   async function prepExport() {
@@ -1275,7 +1383,8 @@
       video.pause();
     }
     await Ranking.loadFonts();
-    $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err");
+    $("emBar").style.width = "0"; $("emMsg").textContent = "Menyiapkan…"; $("emMsg").classList.remove("err"); $("emPct").textContent = "";
+    $("emShare").hidden = true;
     $("emSave").hidden = true; $("emPlay").hidden = true; $("emCancel").textContent = "Batal"; $("emList").hidden = true;
     $("expModal").hidden = false;
     keepAwake(true);
@@ -1291,6 +1400,7 @@
     } catch (_) { return 0; }
   }
   function withClips(clips, fn) { const keep = state.clips; state.clips = clips; try { return fn(); } finally { state.clips = keep; } }
+  function showExportInfo(W, H, fps) { $("emSub").textContent = `${W}×${H} · ${fps} fps · ${CAN_OFFLINE ? "MP4" : EXT.toUpperCase()}. Biarkan tab ini tetap terbuka dan terlihat sampai selesai.`; }
   async function recordOne(f, clips, title) {
     const [W, H] = exportDims(f);
     const cvs = document.createElement("canvas");
@@ -1299,7 +1409,7 @@
     if (!pv) { resetModalPreview(); pv = $("emPreview"); }
     pv.width = f === "9x16" ? 216 : 384; pv.height = f === "9x16" ? 384 : 216;
     $("emTitle").textContent = title;
-    $("emSub").textContent = `${W}×${H} · 60 fps · ${CAN_OFFLINE ? "MP4" : EXT.toUpperCase()}. Biarkan tab ini tetap terbuka dan terlihat sampai selesai.`;
+    showExportInfo(W, H, S().fps);
     $("emBar").style.width = "0";
     const keep = state.clips;
     state.clips = clips;
@@ -1307,7 +1417,18 @@
     try {
       let done = false;
       if (CAN_OFFLINE) {
-        const r = await renderOffline(f, cvs);
+        let r = null;
+        for (let from = 0, n = 0; !r; n++) {
+          try { r = await renderOffline(f, cvs, from); }
+          catch (e) { // encoder berhenti di tengah jalan: ulangi otomatis dengan setelan berikutnya yang lebih ringan
+            const pl = seq && seq.plan;
+            if (!pl || seq.cancelled || n >= 5) throw e;
+            from = pl.i + 1; goodPlan.clear(); seq = null;
+            $("emBar").style.width = "0"; $("emPct").textContent = "";
+            toast("Encoder HP menolak setelan itu, dicoba lagi otomatis…", "warn");
+            await sleep(400);
+          }
+        }
         if (!r.fallback && r.blob && r.s && r.s.audioPeak > 0.002) {
           $("emMsg").textContent = "Memeriksa suara hasil export…";
           const pk = await blobAudioPeak(r.blob);
@@ -1329,7 +1450,7 @@
   }
   function stamp() { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; }
   function fpsNote(s) {
-    if (s && s.offline) return `<span class="ok-txt">✓ Dirender per frame: 60 fps penuh, suara sinkron dengan gambar</span>` + audioNote(s);
+    if (s && s.offline) return `<span class="ok-txt">✓ ${s.plan ? `${s.plan.w}×${s.plan.h} · ${s.plan.fps} fps` : "Selesai"}, suara sinkron dengan gambar</span>` + (s.plan && s.plan.mux === "vp9" ? `<br><span class="warn-txt">Encoder H.264 HP ini tidak bisa dipakai, jadi video disimpan sebagai MP4 VP9.</span>` : "") + audioNote(s);
     const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
     return fps >= 55 ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
       : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`;
@@ -1340,6 +1461,15 @@
     if (!(s.audioPeak > 0.002)) return `<br><span class="warn-txt">⚠ Video ini tanpa suara: suara klip mati / volume 0, dan tidak ada backsound atau musik.</span>`;
     if (s.acodec === "opus") return `<br><span class="warn-txt">Suara format Opus. YouTube, Chrome dan VLC bisa memutarnya; pemutar bawaan Windows/iPhone kadang tidak. Kalau tidak terdengar, cek dulu di Chrome atau VLC.</span>`;
     return `<br><span class="ok-txt">✓ Suara AAC ikut di video</span>`;
+  }
+  // aplikasi HP: hasil langsung masuk Galeri tanpa menekan apa pun lagi
+  async function autoSave(list) {
+    if (!window.FCAndroid) return false;
+    try {
+      for (const r of list) { await FCAndroid.save(r.name, r.blob); }
+      $("emShare").hidden = list.length !== 1; $("emShare").onclick = () => FCAndroid.share(list[0].name);
+      return true;
+    } catch (e) { toast("Belum tersimpan ke Galeri: " + e.message, "err"); return false; }
   }
   async function startExport(f) {
     if (!(await prepExport())) return;
@@ -1359,8 +1489,11 @@
     $("emSave").hidden = false; $("emPlay").hidden = false; $("emCancel").textContent = "Tutup";
     $("emSave").textContent = "⬇ Simpan video";
     $("emSave").onclick = () => saveBlob(blob, name);
+    $("emPct").textContent = "";
+    if (window.FCAndroid) $("emTitle").textContent = "Menyimpan ke Galeri…";
+    if (await autoSave([r])) { $("emTitle").textContent = "Tersimpan di Galeri ✓"; $("emSave").hidden = true; }
     $("emPlay").onclick = () => playResult(r);
-    toast("Export selesai. Klik “Simpan video”.", "ok");
+    if (!$("emSave").hidden) toast("Export selesai. Klik “Simpan video”.", "ok");
     selectClip(selId);
   }
 
@@ -1464,7 +1597,9 @@
     $("emSave").hidden = false; $("emSave").textContent = `⬇ Simpan semua (${done.length})`;
     $("emSave").onclick = async () => { for (const r of done) await saveBlob(r.blob, r.name); };
     $("emPlay").hidden = true; $("emCancel").textContent = "Tutup";
-    toast(`${done.length} video selesai. Klik “Simpan semua”.`, "ok");
+    $("emPct").textContent = "";
+    if (await autoSave(done)) { $("emTitle").textContent = `${done.length} video tersimpan di Galeri ✓`; $("emSub").textContent = ""; $("emSave").hidden = true; }
+    else toast(`${done.length} video selesai. Klik “Simpan semua”.`, "ok");
   }
   $("emCancel").onclick = () => {
     const s = seq;
@@ -1867,7 +2002,7 @@
   $("fsClose").onclick = closeFs;
   $("fsPlay").onclick = () => { audio(); unlockVideos(); playFs(); };
   $("fsSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b && b.dataset.f !== fsFmt) { fsFmt = b.dataset.f; playFs(); } });
-  $("fsExport").onclick = async () => { const f = fsFmt; await closeFs(); (f === "16x9" && !isRank() ? openSplit() : startExport(f)); };
+  $("fsExport").onclick = async () => { const f = fsFmt; await closeFs(); if (!isRank()) setAspect(f); openExportMenu(); };
   document.addEventListener("keydown", (e) => { if (e.code === "Escape" && !fsView.hidden) closeFs(); }, true);
   $("btnFs").onclick = () => openFs(aspect);
   $("btnFs2").onclick = () => { closeExportMenu(); openFs(aspect); };

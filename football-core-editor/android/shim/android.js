@@ -21,6 +21,7 @@
   }
   if (window.FCSaver) {
     const downloads = { save: (o) => { const p = queue.then(() => toGallery(o)); queue = p.catch(() => {}); return p; } };
+    window.FCAndroid = { save: (filename, data) => downloads.save({ filename, data }), share: (name) => check(FCSaver.share(name)) };
     window.claude = { use: async (n) => (n === "downloads" ? downloads : null) };
   }
 

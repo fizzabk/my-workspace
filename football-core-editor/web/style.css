@@ -605,3 +605,16 @@ body:not(.no-clips) .btn.add-btn { }
   .fit-bar .seg button { flex: 1 1 auto; padding: 6px 8px; font-size: 13px; }
   .stage.a9x16 { width: min(100%, calc(38vh * 9 / 16)); }
 }
+/* export sederhana */
+.ex-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; margin: 10px 0; font-weight: 600; }
+.ex-row[hidden] { display: none; }
+.ex-row .seg { display: flex; }
+.ex-row .seg button { flex: 1; min-height: 44px; padding: 6px; }
+.ex-row .seg button.on { background: var(--accent); color: var(--accent-ink); }
+.ex-go { width: 100%; min-height: 54px; font-size: 17px; margin-top: 8px; justify-content: center; }
+.ex-more { margin-top: 12px; }
+.ex-more summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-weight: 600; }
+.ex-more > .btn { width: 100%; min-height: 44px; margin-bottom: 8px; justify-content: center; }
+.ex-more .loop-box { margin: 0 0 8px; }
+.em-pct { font-size: 34px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin-top: 8px; line-height: 1.1; }
+.em-pct:empty { display: none; }

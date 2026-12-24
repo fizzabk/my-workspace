@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1217">
 <title>Football Core Editor</title>
-<meta name="claude:search" content="Editor video Football Core di browser: template jeda glitch dan Ranking Top 5, potong klip, export 9:16 / 16:9 60 fps tanpa install">
+<meta name="claude:search" content="Editor video Football Core di browser: template jeda glitch dan Ranking Top 5, potong klip, export 9:16 / 16:9 sampai 60 fps tanpa install">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:ital,wght@1,800;1,900&family=Bebas+Neue&family=Montserrat:wght@500;600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap">
@@ -452,12 +452,13 @@
         </label>
         <label class="field">Resolusi
           <select id="s_resolution">
+            <option value="720">720p (HD)</option>
             <option value="1080">1080p (Full HD)</option>
             <option value="1440">1440p / 2K (disarankan YouTube)</option>
           </select>
         </label>
         <label class="chk"><input id="s_hd_look" type="checkbox"> Warna lebih tegas &amp; hidup (kontras dan saturasi sedikit dinaikkan)</label>
-        <p class="hint">Semua export 60 fps. YouTube memberi kualitas tayang lebih tajam untuk upload 1440p ke atas. Export dirender per frame, jadi laptop yang lambat hanya membuat proses export lebih lama, bukan membuat hasilnya patah atau suaranya meleset.</p>
+        <p class="hint">Frame rate dipilih saat menekan Export. YouTube memberi kualitas tayang lebih tajam untuk upload 1440p ke atas. Export dirender per frame, jadi laptop yang lambat hanya membuat proses export lebih lama, bukan membuat hasilnya patah atau suaranya meleset.</p>
         <p class="hint" id="codecInfo"></p>
       </div>
     </div>
@@ -504,15 +505,13 @@
     </div>
     <p class="muted" id="exSub"></p>
     <div class="export-box" id="exportBox">
-      <p class="hint ex-step">Pilih format video:</p>
-            <div class="export-btns">
-        <button id="exp9" class="btn export" data-format="9x16">
-          <span class="ratio r916"></span><span><b id="exp9Label">Export 9:16</b><small id="exp9Sub">Shorts / Reels / TikTok · 60 fps</small></span>
-        </button>
-        <button id="exp16" class="btn export" data-format="16x9" data-tpl="jeda">
-          <span class="ratio r169"></span><span><b>Export 16:9</b><small>Video long YouTube · 60 fps</small></span>
-        </button>
-      </div>
+      <div class="ex-row" id="exFmtRow"><span>Bentuk</span><div class="seg" id="exFmt"><button type="button" data-v="9x16">9:16</button><button type="button" data-v="16x9">16:9</button></div></div>
+      <div class="ex-row"><span>Resolusi</span><div class="seg" id="exRes"><button type="button" data-v="720">720p</button><button type="button" data-v="1080">1080p</button><button type="button" data-v="1440">2K</button></div></div>
+      <div class="ex-row"><span>Frame rate</span><div class="seg" id="exFps"><button type="button" data-v="30">30 fps</button><button type="button" data-v="60">60 fps</button></div></div>
+      <button id="exGo" class="btn primary ex-go" type="button">⬇ Export</button>
+      <details class="ex-more">
+      <summary>Opsi lain</summary>
+      <button id="exSplit" class="btn" type="button">Pecah jadi beberapa Shorts…</button>
       <div class="loop-box" id="loopBox">
         <label class="chk"><input id="s_loop_end" type="checkbox"> <span><b>🔁 Loop mulus Shorts</b><small>Video 9:16 menyambung mulus saat diputar ulang.</small></span></label>
         <label class="field loop-sec" id="loopSecRow">Panjang potongan penutup
@@ -525,15 +524,13 @@
         </label>
         <p class="hint" id="loopInfo"></p>
       </div>
+      <button id="btnFs2" class="btn ghost" type="button">⛶ Tonton dulu di layar penuh</button>
+      </details>
       <div id="jobs"></div>
       <details class="results" id="results">
         <summary>Hasil export <span id="resCount" class="muted"></span></summary>
         <ul id="exportList" class="export-list"></ul>
       </details>
-      <p class="hint export-note">⏱ Export dirender frame demi frame supaya gambar mulus dan suara pas. Lamanya kira-kira sama dengan durasi video (bisa lebih lama di laptop yang berat). Biarkan tab ini tetap terbuka dan terlihat.</p>
-    </div>
-    <div class="ex-foot">
-      <button id="btnFs2" class="btn ghost">⛶ Tonton dulu di layar penuh</button>
     </div>
   </div>
 </div>
@@ -619,11 +616,13 @@
     <h2 id="emTitle">Merekam export…</h2>
     <p class="muted" id="emSub"></p>
     <canvas id="emPreview" class="em-preview"></canvas>
+    <div id="emPct" class="em-pct"></div>
     <div class="bar big"><i id="emBar"></i></div>
     <p id="emMsg" class="em-msg"></p>
     <ul id="emList" class="em-list" hidden></ul>
     <div class="em-acts">
       <button id="emSave" class="btn primary" hidden>⬇ Simpan video</button>
+      <button id="emShare" class="btn primary" hidden>Bagikan</button>
       <button id="emPlay" class="btn" hidden>▶ Putar hasil</button>
       <button id="emCancel" class="btn ghost">Batal</button>
     </div>

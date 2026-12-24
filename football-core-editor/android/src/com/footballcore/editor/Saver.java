@@ -1,8 +1,10 @@
 package com.footballcore.editor;
 
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -22,11 +24,14 @@ public class Saver {
     private OutputStream out;
     private Uri uri;
     private File file;
+    private String current;
+    private final java.util.Map<String, Uri> saved = new java.util.concurrent.ConcurrentHashMap<String, Uri>();
 
     Saver(Context c) { ctx = c; }
 
     @JavascriptInterface public synchronized String begin(String name, String mime) {
         abort();
+        current = name;
         try {
             name = name.replaceAll("[^A-Za-z0-9._-]", "_");
             if (Build.VERSION.SDK_INT >= 29) {
@@ -63,10 +68,33 @@ public class Saver {
                 ContentValues v = new ContentValues();
                 v.put("is_pending", 0);
                 ctx.getContentResolver().update(uri, v, null, null);
-            } else MediaScannerConnection.scanFile(ctx, new String[] { file.getPath() }, null, null);
+                saved.put(current, uri);
+            } else {
+                final String key = current;
+                MediaScannerConnection.scanFile(ctx, new String[] { file.getPath() }, null, new MediaScannerConnection.OnScanCompletedListener() {
+                    @Override public void onScanCompleted(String path, Uri u) { if (u != null) saved.put(key, u); }
+                });
+            }
             uri = null; file = null;
             return "";
         } catch (Exception e) { abort(); return msg(e); }
+    }
+
+    /** Buka menu Bagikan (TikTok, YouTube, WhatsApp, ...) untuk video yang sudah tersimpan. */
+    @JavascriptInterface public String share(String name) {
+        Uri u = saved.get(name);
+        if (u == null) return "Video belum tersimpan";
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("video/mp4");
+            i.putExtra(Intent.EXTRA_STREAM, u);
+            i.setClipData(ClipData.newRawUri("", u));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent c = Intent.createChooser(i, "Bagikan video");
+            c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ctx.startActivity(c);
+            return "";
+        } catch (Exception e) { return msg(e); }
     }
 
     /** Batalkan dan hapus file yang belum selesai. */
