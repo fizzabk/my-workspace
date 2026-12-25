@@ -341,7 +341,7 @@ window.FC = (() => {
     else if (o.mode === "gap" && o.gapStyle === "colorbar") colorbar(ctx, W, H, S, f, o.vertical);
     else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
 
-    if (lite && o.mode !== "none" && (o.tpl === "ranking" || (!o.edge && (o.mode === "clip" || o.gapStyle === "plain")))) {
+    if ((lite || (o.still && o.mode === "clip")) && o.mode !== "none" && (o.tpl === "ranking" || (!o.edge && (o.mode === "clip" || o.gapStyle === "plain")))) {
       cachedText(ctx, W, H, o);
       ctx.restore();
       return;

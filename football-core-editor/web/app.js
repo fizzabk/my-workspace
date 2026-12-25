@@ -1120,6 +1120,20 @@
     await Promise.race([p, new Promise((r) => setTimeout(r, 5000))]);
   }
 
+  // Jalur cepat: baca frame langsung dari file lewat decoder (tidak diputar), jadi secepat kemampuan HP/laptop.
+  const readers = new WeakMap();
+  async function openReader(m) {
+    if (!window.Mediabunny || typeof VideoDecoder === "undefined" || !m) return null;
+    if (!readers.has(m)) {
+      const MB = window.Mediabunny, blob = m.file || await (await fetch(m.url)).blob();
+      const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS });
+      const track = await input.getPrimaryVideoTrack();
+      readers.set(m, track && await track.canDecode() ? new MB.VideoSampleSink(track) : null);
+    }
+    return readers.get(m);
+  }
+  const within = (p, ms) => { let id; return Promise.race([p, new Promise((_, no) => { id = setTimeout(() => no(new Error("decoder tidak merespons")), ms); })]).finally(() => clearTimeout(id)); };
+
   async function renderOffline(fmt, cvs, from = 0) {
     const items = buildSeq(fmt);
     const starts = [];
@@ -1133,7 +1147,7 @@
     vA.pause(); vB.pause();
     const muted = [vA.muted, vB.muted];
     vA.muted = vB.muted = true;
-    if (IS_PHONE) { vB.removeAttribute("src"); vB.load(); await sleep(150); } // HP: cukup satu decoder, sisakan jatah untuk encoder
+    if (IS_PHONE) { for (const v of [vA, vB]) { v.removeAttribute("src"); v.load(); } await sleep(150); } // HP: lepas pemutar, sisakan jatah untuk encoder
     $("emMsg").textContent = "Menyiapkan encoder…";
     const [W0, H0] = exportDims(fmt);
     const plan = await pickEncoder(W0, H0, S().fps, from, s);
@@ -1206,7 +1220,7 @@
       }
       FC.compose(ctx, W, H, {
         tpl: S().template, mode: it.gap ? "gap" : "clip", video: el, fit: fitOf(it.clip, fmt), S: S(),
-        vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, f: Math.round(n * 60 / OFF_FPS),
+        vertical: fmt === "9x16", gapStyle: gapStyleFor(fmt), edge, still: true, f: Math.round(n * 60 / OFF_FPS),
         fx: it.gap ? null : renderFx(it.clip._src || it.clip, ts, fmt), textOnClips: textOnClipsFor(fmt),
         blur: it.gap ? null : blurOpt(it.clip._src || it.clip, false),
         rank: { clips: state.clips, index: it.i },
@@ -1220,7 +1234,7 @@
       const vf = new VideoFrame(pcv || cvs, { timestamp: Math.round(n * 1e6 / OFF_FPS), duration: Math.round(1e6 / OFF_FPS) });
       venc.encode(vf, { keyFrame: n % (OFF_FPS * 2) === 0 });
       vf.close();
-      if (pctx && n % 6 === 0) pctx.drawImage(cvs, 0, 0, pv.width, pv.height);
+      if (pctx && n % 15 === 0) pctx.drawImage(cvs, 0, 0, pv.width, pv.height);
       n++; s.frames = n; s.elapsed = n / OFF_FPS;
       if (n % 10 === 0) { progress(s); s.recTime = (performance.now() - t0) / 1000; }
     };
@@ -1229,6 +1243,41 @@
       el && el.pause();
       $("emMsg").textContent = "Tab disembunyikan, export dijeda. Kembali ke tab ini untuk melanjutkan.";
       await new Promise((r) => { const h = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", h); r(); } }; document.addEventListener("visibilitychange", h); });
+    };
+
+    // true kalau klip selesai; false = lanjutkan dari frame n lewat jalur cadangan
+    const fastClip = async (j, c, endF, tsOf) => {
+      let it = null, held = null;
+      try {
+        const sink = await within(openReader(mediaOf(c._src || c) || mediaOf(c)), 15000);
+        if (!sink) return false;
+        const first = await within(sink.getSample(tsOf(n)), 10000) || await within(sink.samples().next(), 10000).then((r) => r.value);
+        if (!first) return false;
+        const t0v = first.timestamp; first.close();
+        const from = n, times = (function* () { for (let k = from; k < endF; k++) yield Math.max(t0v, Math.min(tsOf(k), c.out)); })();
+        it = sink.samplesAtTimestamps(times);
+        while (n < endF && !s.stopped && !encErr) {
+          await waitVisible(null);
+          const r = await within(it.next(), 10000);
+          if (r.done) break;
+          const sm = r.value;
+          if (sm) {
+            if (held) { held.close(); held = null; }
+            if (sm.rotation) { // video HP yang direkam miring: putar dulu
+              if (snap.width !== sm.displayWidth || snap.height !== sm.displayHeight) { snap.width = sm.displayWidth; snap.height = sm.displayHeight; }
+              snap.videoWidth = snap.width; snap.videoHeight = snap.height;
+              sm.draw(sctx, 0, 0, snap.width, snap.height);
+            } else { held = sm.toVideoFrame(); held.videoWidth = held.displayWidth; held.videoHeight = held.displayHeight; }
+            sm.close();
+          }
+          emit(j, held || snap, Math.min(c.out, tsOf(n)));
+          if (venc.encodeQueueSize > 6) await drain();
+        }
+        return s.stopped || !!encErr || n >= endF;
+      } catch (e) {
+        if (encErr) throw encErr;
+        console.warn("jalur cepat gagal", e); return false;
+      } finally { if (held) held.close(); if (it) it.return().catch(() => {}); }
     };
 
     try {
@@ -1242,10 +1291,13 @@
         }
         // klip: putar video (tanpa suara), ambil "foto" tiap frame yang tampil beserta cap waktunya
         const c = it.clip, sp = speedOf(c), el = s.cur;
+        const tsOf = (fi) => c.in + (fi / OFF_FPS - starts[j]) * sp;
+        if (await fastClip(j, c, endF, tsOf)) continue;
+        // jalur cadangan (format tidak bisa dibaca langsung): putar videonya
+        s.slow = true;
         $("emMsg").textContent = "";
         await prepare(el, c);
-        await seekExact(el, c.in);
-        const tsOf = (fi) => c.in + (fi / OFF_FPS - starts[j]) * sp;
+        await seekExact(el, tsOf(n));
         const grab = () => {
           let vf;
           try { vf = new VideoFrame(el); } catch (_) { vf = null; }
@@ -1450,7 +1502,7 @@
   }
   function stamp() { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; }
   function fpsNote(s) {
-    if (s && s.offline) return `<span class="ok-txt">✓ ${s.plan ? `${s.plan.w}×${s.plan.h} · ${s.plan.fps} fps` : "Selesai"}, suara sinkron dengan gambar</span>` + (s.plan && s.plan.mux === "vp9" ? `<br><span class="warn-txt">Encoder H.264 HP ini tidak bisa dipakai, jadi video disimpan sebagai MP4 VP9.</span>` : "") + audioNote(s);
+    if (s && s.offline) return `<span class="ok-txt">✓ ${s.plan ? `${s.plan.w}×${s.plan.h} · ${s.plan.fps} fps` : "Selesai"}, suara sinkron dengan gambar</span><br>Selesai dalam ${Math.max(1, Math.round(s.recTime))} detik${s.slow ? " (mode lambat: format video ini harus diputar)" : ""}` + (s.plan && s.plan.mux === "vp9" ? `<br><span class="warn-txt">Encoder H.264 HP ini tidak bisa dipakai, jadi video disimpan sebagai MP4 VP9.</span>` : "") + audioNote(s);
     const fps = s && s.recTime > 0 ? Math.min(60, s.frames / s.recTime) : 60;
     return fps >= 55 ? `<span class="ok-txt">✓ Gerakan mulus: rata-rata ${Math.round(fps)} fps</span>`
       : `<span class="warn-txt">⚠ Laptop/HP agak berat: rata-rata ${Math.round(fps)} fps, jadi gerakan bisa sedikit patah. Tutup tab dan aplikasi lain, colok charger, atau pakai 1080p, lalu export lagi.</span>`;

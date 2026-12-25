@@ -11,7 +11,7 @@ run = lambda *c, **k: subprocess.run([str(x) for x in c], check=True, **k)
 shutil.rmtree(B, ignore_errors=True)
 www = B / "assets/www"
 (www / "fonts").mkdir(parents=True)
-for f in ["ranking.js", "render.js", "mp4-muxer.js", "style.css", "backsound_jeda.mp3"]: shutil.copy(WEB / f, www)
+for f in ["ranking.js", "render.js", "mp4-muxer.js", "mediabunny.js", "style.css", "backsound_jeda.mp3"]: shutil.copy(WEB / f, www)
 for f in ["fonts.css", "android.js"]: shutil.copy(A / "shim" / f, www)
 shutil.copy(A / "vendor/aac-encoder.worker.js", www)
 shutil.copytree(A / "vendor", www / "licenses", ignore=shutil.ignore_patterns("*.js"))
