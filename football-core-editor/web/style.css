@@ -618,3 +618,7 @@ body:not(.no-clips) .btn.add-btn { }
 .ex-more .loop-box { margin: 0 0 8px; }
 .em-pct { font-size: 34px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; margin-top: 8px; line-height: 1.1; }
 .em-pct:empty { display: none; }
+/* suara jeda per format */
+.bs-for { flex: none; width: 96px; }
+.bs-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.bs-acts .btn { min-height: 40px; }

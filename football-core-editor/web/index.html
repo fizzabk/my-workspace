@@ -420,12 +420,12 @@
         <label class="field">Volume klip <span class="val" id="v_clip_volume"></span>
           <input id="s_clip_volume" type="range" min="0" max="2" step="0.05">
         </label>
-        <h3>Backsound jeda</h3>
-        <div class="file-row">
-          <span id="bsName">bawaan</span>
-          <button id="btnBsTest" class="btn sm ghost" title="Dengarkan">▶</button>
-          <label class="btn sm">Ganti<input id="bsInput" type="file" accept="audio/*" hidden></label>
-          <button id="btnBsReset" class="btn sm ghost">Bawaan</button>
+        <h3>Suara jeda (otomatis)</h3>
+        <div class="file-row"><b class="bs-for">YouTube 16:9</b><span id="bsLong"></span><button id="btnBsLong" class="btn sm ghost" type="button" title="Dengarkan" aria-label="Dengarkan suara jeda YouTube 16:9">▶</button></div>
+        <div class="file-row"><b class="bs-for">Shorts 9:16</b><span id="bsShort"></span><button id="btnBsShort" class="btn sm ghost" type="button" title="Dengarkan" aria-label="Dengarkan suara jeda Shorts 9:16">▶</button></div>
+        <div class="bs-acts">
+          <label class="btn sm ghost">Pakai suara sendiri<input id="bsInput" type="file" accept="audio/*" hidden></label>
+          <button id="btnBsReset" class="btn sm" type="button" hidden>Kembali ke otomatis</button>
         </div>
         <label class="field">Volume backsound <span class="val" id="v_backsound_volume"></span>
           <input id="s_backsound_volume" type="range" min="0" max="2" step="0.05">

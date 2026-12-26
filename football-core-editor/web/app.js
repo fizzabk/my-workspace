@@ -107,7 +107,7 @@
   }
 
   // ------------------------------------------------------------ audio
-  let AC = null, master, recDest = null, clipGain = new Map(), bsBuf = null, bsDefault = null, musicBuf = null;
+  let AC = null, master, recDest = null, clipGain = new Map(), bsBuf = null, bsDefault = {}, musicBuf = null;
   function audio() {
     if (AC) { if (AC.state === "suspended" && !(seq && seq.paused)) AC.resume().catch(() => {}); return AC; }
     // HP: buffer besar ("playback") supaya backsound & musik tidak serak saat prosesor sibuk
@@ -138,18 +138,33 @@
     const ab = fileOrBuf instanceof ArrayBuffer ? fileOrBuf : await fileOrBuf.arrayBuffer();
     return await audio().decodeAudioData(ab);
   }
-  async function backsoundBuffer() {
-    if (bsBuf) return bsBuf;
-    if (!bsDefault) {
+  // Suara jeda bawaan dipilih otomatis: 16:9 (YouTube long) dan 9:16 (Shorts) punya suara sendiri.
+  const BS_FILE = { "16x9": "backsound_long.mp3", "9x16": "backsound_jeda.mp3" };
+  async function backsoundBuffer(f) {
+    if (bsBuf) return bsBuf; // pilihan sendiri berlaku untuk semua format
+    const name = BS_FILE[f] || BS_FILE["9x16"];
+    if (!bsDefault[name]) {
       let ab;
-      if (window.FC_BACKSOUND_B64) { // versi satu file (dibuka langsung dari komputer)
-        const bin = atob(window.FC_BACKSOUND_B64), u = new Uint8Array(bin.length);
+      const b64 = window.FC_BACKSOUND_B64 && window.FC_BACKSOUND_B64[name];
+      if (b64) { // versi satu file (dibuka langsung dari komputer)
+        const bin = atob(b64), u = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
         ab = u.buffer;
-      } else ab = await (await fetch("backsound_jeda.mp3")).arrayBuffer();
-      bsDefault = await decodeFile(ab);
+      } else ab = await (await fetch(name)).arrayBuffer();
+      bsDefault[name] = trimLead(await decodeFile(ab));
     }
-    return bsDefault;
+    return bsDefault[name];
+  }
+  // buang hening di awal file supaya suara pas dengan mulainya jeda
+  function trimLead(buf) {
+    const ch = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i));
+    let n = 0;
+    while (n < buf.length && ch.every((d) => Math.abs(d[n]) < 0.006)) n++;
+    n = Math.max(0, n - Math.round(buf.sampleRate * 0.003));
+    if (n < buf.sampleRate * 0.02 || n >= buf.length) return buf;
+    const out = audio().createBuffer(ch.length, buf.length - n, buf.sampleRate);
+    ch.forEach((d, i) => out.copyToChannel(d.subarray(n), i));
+    return out;
   }
   function playBuffer(buf, vol, loop = false) {
     if (!buf || vol <= 0) return null;
@@ -739,7 +754,7 @@
     seq = s;
     audio(); updateClipGain();
     vA.pause(); vB.pause();
-    const bs = await backsoundBuffer().catch(() => null);
+    const bs = await backsoundBuffer(s.fmt).catch(() => null);
     s.bs = bs;
     // siapkan klip pertama
     const firstClip = items.find((x) => x.clip);
@@ -1158,7 +1173,7 @@
     if (!plan || !acfg) { vA.muted = muted[0]; vB.muted = muted[1]; return { fallback: true, s }; }
 
     $("emMsg").textContent = "Menyiapkan suara…";
-    s.bs = await backsoundBuffer().catch(() => null);
+    s.bs = await backsoundBuffer(fmt).catch(() => null);
     const abuf = await renderAudioOffline(items, starts, total, s);
     if (s.stopped) { vA.muted = muted[0]; vB.muted = muted[1]; return { blob: null, s }; }
     s.acodec = acfg.mux;
@@ -2299,17 +2314,20 @@
 
   // ------------------------------------------------------------ audio: backsound & musik
   function renderAudioNames() {
-    $("bsName").textContent = state.backsound || "Bawaan";
+    const own = state.backsound;
+    $("bsLong").textContent = own || "Biww (kejut listrik)"; $("bsShort").textContent = own || "Backsound Shorts";
+    $("btnBsReset").hidden = !own;
     $("musicName").textContent = state.music || "Tidak ada";
   }
   $("bsInput").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
-    try { bsBuf = await decodeFile(f); state.backsound = f.name; state.bsFile = f; renderAudioNames(); toast("Backsound diganti", "ok"); }
+    try { bsBuf = await decodeFile(f); state.backsound = f.name; state.bsFile = f; renderAudioNames(); toast("Suara jeda diganti untuk semua format", "ok"); }
     catch (_) { toast("File audio itu tidak bisa dibaca", "err"); }
   };
   $("btnBsReset").onclick = () => { bsBuf = null; state.backsound = null; state.bsFile = null; renderAudioNames(); };
-  $("btnBsTest").onclick = async () => { audio(); const b = await backsoundBuffer().catch(() => null); playBuffer(b, clamp(S().backsound_volume, 0, 2)); };
+  for (const [id, f] of [["btnBsLong", "16x9"], ["btnBsShort", "9x16"]])
+    $(id).onclick = async () => { audio(); const b = await backsoundBuffer(f).catch(() => null); playBuffer(b, clamp(S().backsound_volume, 0, 2)); };
   $("musicInput").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
