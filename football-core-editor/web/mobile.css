@@ -11,9 +11,10 @@ html:has(body.m) { height: 100%; overflow: hidden; }
 .m-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px 12px; min-height: 56px; }
 .m-menu { justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 0; background: none; border: 0; font-weight: 700; }
 .m-export { justify-self: end; min-height: 40px; padding: 0 20px; border-radius: 99px; font-size: 15px; }
-.m-mid .seg { border: 0; background: var(--panel); border-radius: 99px; padding: 3px; }
-.m-mid .seg button { min-height: 38px; padding: 0 14px; border-radius: 99px; }
-.m-mid .seg button.on { background: #fff; color: #000; }
+.m-mid { font-weight: 700; font-size: 15px; }
+.m #aspectSeg { display: flex; margin-bottom: 14px; border: 0; background: var(--panel2); border-radius: 12px; }
+.m #aspectSeg button { flex: 1; min-height: 46px; border-radius: 12px; }
+.m .m-watch { width: 100%; min-height: 50px; background: var(--panel3); border: 0; margin-top: 6px; }
 
 .m-stage { flex: 1 1 0; min-height: 0; container-type: size; }
 .m .stage-wrap { height: 100%; min-height: 0; padding: 0; background: none; flex-wrap: nowrap; }
@@ -34,27 +35,25 @@ html:has(body.m) { height: 100%; overflow: hidden; }
 .m .stage-empty .se-draft { color: var(--text); background: var(--panel2); border: 0; }
 
 .m-low { position: relative; flex: none; background: var(--panel); border-radius: 16px 16px 0 0; margin-top: 8px; }
-.m-info { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; min-height: 44px; }
-.m-time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.m-time b { color: var(--text); }
-.m-len { margin-left: 14px; }
-.m-see { background: none; border: 0; min-height: 44px; padding: 0; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
-.m-track { padding: 4px 48px 0; } /* jauh dari tepi: tidak bentrok dengan gestur kembali Android */
+.m-hint { margin: 0; padding: 12px 16px 4px; text-align: center; color: var(--muted); font-size: 14px; }
+.m-len b { color: var(--text); margin-left: 6px; }
+.m-cutrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 0; padding: 6px 0 12px 16px; }
+.m-track { padding: 0 44px 0 38px; } /* jauh dari tepi: tidak bentrok dengan gestur kembali Android */
 .m .track { height: 48px; margin: 0; border: 0; border-radius: 6px; background: var(--panel3); }
 .m .track-range { background: rgba(255,255,255,.18); border-color: #fff; border-width: 3px; }
 .m .handle { width: 24px; top: 0; bottom: 0; background: #fff; }
 .m .handle.in { margin-left: -24px; border-radius: 8px 0 0 8px; }
 .m .handle.out { margin-left: 0; border-radius: 0 8px 8px 0; }
+.m-pair .m-cut { background: var(--panel3); border-radius: 10px; margin-top: 10px; }
 .m .handle::before { content: ""; position: absolute; inset: -8px -8px; } /* area sentuh lebih besar */
 .m .handle::after { left: 10px; }
 .m .playhead { top: -5px; bottom: -5px; width: 3px; background: var(--accent); }
 .m .playhead::before { border-top-color: var(--accent); left: -4.5px; }
 
-.m-play { display: grid; grid-template-columns: 1fr 56px 1fr; gap: 12px; align-items: center; padding: 10px 16px; }
 .m-cut { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 6px; background: none; border: 0; font-weight: 700; font-size: 14px; white-space: nowrap; }
 .m-cut:active, .m-tool:active, .m-item:active { opacity: .6; }
-.m-play #btnPlay, .m-splay { font-size: 0; position: relative; border: 0; }
-.m-play #btnPlay { width: 56px; height: 56px; min-height: 0; min-width: 0; padding: 0; border-radius: 50%; background: #fff; color: #000; }
+.m-cutrow #btnPlay, .m-splay { font-size: 0; position: relative; border: 0; }
+.m-cutrow #btnPlay { width: 52px; height: 52px; min-height: 0; min-width: 0; padding: 0; border-radius: 50%; background: #fff; color: #000; }
 .m #btnPlay::before, .m-splay::before { content: ""; position: absolute; left: 50%; top: 50%; translate: -42% -50%; width: 18px; height: 22px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .m.playing #btnPlay::before, .m.playing .m-splay::before { translate: -50% -50%; clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0); }
 
@@ -69,16 +68,22 @@ html:has(body.m) { height: 100%; overflow: hidden; }
 .m .clip .num, .m .clip .rank-badge { left: 3px; top: 3px; padding: 0 5px; font-size: 12px; }
 .m .clip .dur { display: block; position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.75); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .m-add { flex: none; display: grid; place-items: center; width: 52px; height: 56px; border-radius: 9px; background: var(--panel3); cursor: pointer; }
-.m-strip #btnNextClip { flex: none; min-height: 48px; padding: 0 14px; border-radius: 12px; background: #fff; border-color: #fff; color: #000; font-size: 0; }
-.m-strip #btnNextClip::after { content: attr(data-t); font-size: 14px; }
-
-.m-tools { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 4px 6px 8px; border-top: 1px solid var(--line); }
-.m-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; padding: 0; background: none; border: 0; font-size: 12px; font-weight: 600; }
+.m-main { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 4px 16px 14px; }
+.m-edit, .m-main #btnNextClip { min-height: 56px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800; }
+.m-edit { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--panel3); }
+.m-main #btnNextClip { background: #fff; color: #000; font-size: 0; }
+.m-main #btnNextClip.last { background: var(--accent); color: var(--accent-ink); }
+.m-main #btnNextClip::after { content: attr(data-t); font-size: 16px; }
+.m-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.m-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 6px 2px; background: var(--panel2); border: 0; border-radius: 14px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.m-tool svg { width: 28px; height: 28px; }
 
 /* panel alat: menutupi bagian bawah saja, video tetap kelihatan */
 .m-sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--panel); border-radius: 16px 16px 0 0; }
-.m-shead { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 4px 6px 4px 16px; border-bottom: 1px solid var(--line); }
-.m-shead b { font-size: 17px; }
+.m-app.open .m-low { height: 312px; }
+.m-back { width: 44px; height: 48px; margin-left: -10px; padding: 0; background: none; border: 0; }
+.m-shead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 16px; border-bottom: 1px solid var(--line); }
+.m-shead b { font-size: 17px; flex: 1; }
 .m-splay { width: 48px; height: 48px; background: none; }
 .m-done { min-height: 48px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-weight: 800; font-size: 16px; }
 .m-sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px 20px; }
@@ -147,6 +152,6 @@ html:has(body.m) { height: 100%; overflow: hidden; }
   .m:not(.no-clips) .m-low { overflow-y: auto; margin: 0; border-radius: 0; }
 }
 @media (max-width: 370px) {
-  .m-top { padding-inline: 10px; } .m-mid .seg button { padding: 0 10px; } .m-export { padding: 0 14px; }
-  .m-tool { font-size: 11px; } .m-play { gap: 6px; padding-inline: 10px; } .m-cut { font-size: 13px; gap: 5px; }
+  .m-top { padding-inline: 10px; } .m-export { padding: 0 14px; }
+  .m-tool { font-size: 11px; } .m-cut { font-size: 13px; gap: 5px; }
 }

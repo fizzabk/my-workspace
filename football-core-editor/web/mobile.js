@@ -34,12 +34,11 @@
     </header>
     <div class="m-stage"></div>
     <div class="m-low">
-      <div class="m-info"><span class="m-time"></span><button type="button" class="m-see" id="mSee">Lihat hasil</button></div>
-      <div class="m-track"></div>
-      <div class="m-play"></div>
+      <p class="m-hint">Geser pegangan putih untuk memotong <span class="m-len"></span></p>
+      <div class="m-cutrow"><div class="m-track"></div></div>
       <div class="m-strip"></div>
-      <nav class="m-tools" aria-label="Alat edit"></nav>
-      <section class="m-sheet" hidden><div class="m-shead"><b></b><button type="button" class="m-splay" aria-label="Putar / jeda"></button><button type="button" class="m-done">Selesai</button></div><div class="m-sbody"></div></section>
+      <div class="m-main"><button type="button" class="m-edit" id="mEdit">${ic(I.efek)}Edit</button></div>
+      <section class="m-sheet" hidden><div class="m-shead"><button type="button" class="m-back" aria-label="Kembali ke daftar alat">${ic(I.left)}</button><b></b><button type="button" class="m-splay" aria-label="Putar / jeda"></button><button type="button" class="m-done">Selesai</button></div><div class="m-sbody"></div></section>
     </div>
   </div>`);
   const q = (s) => app.querySelector(s);
@@ -47,10 +46,8 @@
   app.prepend($("browserWarn"));
 
   // atas + layar video
-  q(".m-mid").append($("aspectSeg"));
   q(".m-stage").append(document.querySelector(".stage-wrap"));
   $("mExport").onclick = () => $("mbExport").click();
-  $("mSee").onclick = () => $("mbPreview").click();
   document.querySelector(".stage-empty > div").replaceChildren(
     mk(`<p class="se-title">Mau edit video apa?</p>`),
     mk(`<label for="fileInput3" class="btn primary se-add">${ic(I.add)}Pilih video</label>`),
@@ -59,23 +56,25 @@
   document.querySelector(".se-draft").onclick = () => $("mbDraft").click();
 
   // potong
-  const len = document.createElement("span"); len.className = "m-len"; len.append("Dipakai ", $("clipLen"));
-  q(".m-time").append($("timeNow"), " / ", $("timeDur"), len);
+  q(".m-len").append($("clipLen"));
   q(".m-track").append($("track"));
   const inB = $("btnSetIn"), outB = $("btnSetOut");
   inB.innerHTML = ic(I.awal) + "Potong awal"; outB.innerHTML = "Potong akhir" + ic(I.akhir);
   inB.className = outB.className = "m-cut";
   $("btnPlay").setAttribute("aria-label", "Putar / jeda");
-  q(".m-play").append(inB, $("btnPlay"), outB);
+  q(".m-cutrow").prepend($("btnPlay"));
 
   // deretan klip
-  q(".m-strip").append($("clipList"), mk(`<label for="fileInput3" class="m-add" aria-label="Tambah video">${ic(I.add)}</label>`), $("btnNextClip"));
+  q(".m-strip").append($("clipList"), mk(`<label for="fileInput3" class="m-add" aria-label="Tambah video">${ic(I.add)}</label>`));
+  q(".m-main").append($("btnNextClip"));
+  $("mEdit").onclick = () => openSheet("alat");
   const addBtn = q(".m-add");
   const follow = () => {
     $("clipList").append(addBtn);
     const n = document.querySelectorAll(".clip").length, i = [...document.querySelectorAll(".clip")].findIndex((e) => e.classList.contains("sel"));
-    $("btnNextClip").hidden = n < 2;
-    const next = i < n - 1 ? "Berikutnya" : "Selesai";
+    q(".m-mid").textContent = n ? `Video ${i + 1} dari ${n}` : "";
+    const next = i < n - 1 ? "Video berikutnya" : "Selesai, Export";
+    $("btnNextClip").classList.toggle("last", i >= n - 1);
     if ($("btnNextClip").dataset.t !== next) $("btnNextClip").dataset.t = next;
     const s = document.querySelector(".clip.sel"), l = $("clipList");
     if (s) l.scrollTo({ left: s.offsetLeft - l.offsetLeft - l.clientWidth / 2 + s.offsetWidth / 2, behavior: "smooth" });
@@ -104,12 +103,13 @@
   const defFit = more("Bawaan untuk video baru", tpl("ranking", field("s_rk_fit")), tpl("jeda", field("s_fit_9x16"), field("s_fit_16x9")));
 
   const PANES = {
-    klip: ["Klip", () => [
+    alat: ["Mau edit apa?", () => [row("m-tools")]],
+    klip: ["Urutan & hapus", () => [
       row("m-acts", big("left", "Geser kiri", () => card("up")), big("right", "Geser kanan", () => card("down")), big("dup", "Duplikat", () => card("dup")),
         big("add", "Momen lain", () => $("btnSplitMoment").click()), big("del", "Hapus", () => { closeSheet(); card("del"); }, "danger")),
       row("m-pair", mk(`<label class="field">Mulai (detik)</label>`), mk(`<label class="field">Selesai (detik)</label>`)),
-      row("m-pair", $("btnPrevF"), $("btnNextF")), $("btnFull"), $("chkLoop").closest("label"), $("landBar")]],
-    ukuran: ["Ukuran di layar", () => [$("fitBar"), mk(`<p class="hint m-fitok">Bentuk video ini sudah pas dengan layar, jadi tidak perlu diatur.</p>`), defFit]],
+      row("m-pair", $("btnPrevF"), $("btnNextF")), row("m-pair", inB, outB), $("btnFull"), $("chkLoop").closest("label"), $("landBar")]],
+    ukuran: ["Ukuran layar", () => [$("aspectSeg"), $("fitBar"), mk(`<p class="hint m-fitok">Bentuk video ini sudah pas dengan layar, jadi tidak perlu diatur.</p>`), defFit]],
     zoom: ["Zoom", () => [field("fxZoom"), field("fxMotion"), document.querySelector(".fx-focus")]],
     efek: ["Kecepatan & warna", () => [field("fxSpeed"), field("fxBri"), field("fxCon"), field("fxSat"), field("fxFlip"), $("fxUndo").parentNode]],
     teks: ["Teks", () => [$("clipText"), ...kids("teks")]],
@@ -117,18 +117,19 @@
     suara: ["Suara", () => kids("audio")],
     blur: ["Blur tulisan", () => [$("brushCard")]],
   };
-  const LABEL = { klip: "Klip", ukuran: "Ukuran", zoom: "Zoom", efek: "Efek", teks: "Teks", jeda: "Jeda", suara: "Suara", blur: "Blur" };
+  const LABEL = { klip: "Urutan, hapus", ukuran: "Ukuran layar", zoom: "Zoom", efek: "Kecepatan, warna", teks: "Teks", jeda: "Jeda", suara: "Suara", blur: "Blur tulisan" };
   const sheet = q(".m-sheet"), body = q(".m-sbody");
   let cur = "";
   for (const k in PANES) {
     const p = document.createElement("div"); p.className = "m-pane"; p.dataset.k = k; p.hidden = true;
     p.append(...PANES[k][1]()); body.append(p);
+    if (k === "alat") continue;
     const b = mk(`<button type="button" class="m-tool" data-k="${k}">${ic(I[k])}<span>${LABEL[k]}</span></button>`);
     b.onclick = () => openSheet(k); q(".m-tools").append(b);
   }
-  const klip = body.querySelector('[data-k="klip"]').querySelector(".m-pair").children;
+  const klip = body.querySelector('.m-pane[data-k="klip"]').querySelector(".m-pair").children;
   klip[0].append($("inInput")); klip[1].append($("outInput"));
-  for (const h of body.querySelectorAll('[data-k="jeda"] h3')) h.remove(); // isinya sudah jelas dari judul panel
+  for (const h of body.querySelectorAll('.m-pane[data-k="jeda"] h3')) h.remove(); // isinya sudah jelas dari judul panel
   // blur: kuas manual dulu, pencarian otomatis di bawahnya
   const bc = $("brushCard"), auto = bc.querySelector(".auto-blur");
   for (const h of bc.querySelectorAll(":scope > .hint")) h.remove();
@@ -137,21 +138,28 @@
   bc.append(auto);
   auto.querySelector("b").textContent = "Blur tulisan otomatis"; auto.querySelector("small").textContent = "Dicari sendiri setiap kali kamu menambah video.";
   $("autoBlurOne").textContent = "Cari di klip ini"; $("autoBlurAll").textContent = "Cari di semua klip";
+  $("aspectSeg").querySelector('[data-aspect="9x16"]').textContent = "9:16 Shorts"; $("aspectSeg").querySelector('[data-aspect="16x9"]').textContent = "16:9 YouTube";
+  // tonton hasil dulu, tepat di atas tombol Export
+  $("btnFs2").textContent = "Tonton hasilnya dulu"; $("btnFs2").classList.add("m-watch"); $("exGo").before($("btnFs2"));
   // kualitas ikut menu Export
   $("exportModal").querySelector(".ex-more").append(rename("s_quality", "Kualitas file"), field("s_hd_look"));
 
   function openSheet(k) {
-    cur = k; sheet.hidden = false;
+    leaveMode(); cur = k; sheet.hidden = false; app.classList.add("open");
+    sheet.querySelector(".m-back").hidden = k === "alat";
     sheet.querySelector("b").textContent = PANES[k][0];
     for (const p of body.children) p.hidden = p.dataset.k !== k;
     body.scrollTop = 0; syncSheet();
   }
-  function closeSheet() {
-    if (!cur) return false;
+  function leaveMode() {
     if (!$("paintBadge").hidden) $("paintDone").click();
     if (!$("pickBadge").hidden) $("pickCancel").click();
+  }
+  function closeSheet() {
+    if (!cur) return false;
+    leaveMode();
     if (document.activeElement) document.activeElement.blur();
-    cur = ""; sheet.hidden = true; return true;
+    cur = ""; sheet.hidden = true; app.classList.remove("open"); return true;
   }
   function syncSheet() {
     if (!document.querySelector(".clip")) closeSheet();
@@ -159,6 +167,7 @@
   }
   new MutationObserver(syncSheet).observe($("fitBar"), { attributes: true, attributeFilter: ["hidden"] });
   sheet.querySelector(".m-done").onclick = closeSheet;
+  sheet.querySelector(".m-back").onclick = () => openSheet("alat");
   sheet.querySelector(".m-splay").onclick = () => $("btnPlay").click();
 
   // ---- menu proyek
@@ -189,7 +198,7 @@
     tap = null;
   });
   new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(st);
-  window.__fcSheetBack = () => closeMenu() || closeSheet(); // tombol kembali Android
+  window.__fcSheetBack = () => closeMenu() || (cur && cur !== "alat" ? (openSheet("alat"), true) : closeSheet()); // tombol kembali Android
   follow(); syncSheet();
   window.dispatchEvent(new Event("resize"));
 })();

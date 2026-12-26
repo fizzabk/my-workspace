@@ -243,7 +243,12 @@
     stage.className = "stage a" + aspect;
     const r = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
-    if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
+    if (sc.width !== W || sc.height !== H) { // gambar lama dipertahankan supaya layar tidak berkedip hitam
+      const old = document.createElement("canvas"); old.width = sc.width; old.height = sc.height;
+      if (old.width && old.height) old.getContext("2d").drawImage(sc, 0, 0);
+      sc.width = W; sc.height = H; sc._overlay = "";
+      if (old.width && old.height) sc.getContext("2d").drawImage(old, 0, 0, W, H);
+    }
     dirty = true;
   }
   window.addEventListener("resize", applyStageLook);
