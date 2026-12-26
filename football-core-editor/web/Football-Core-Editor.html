@@ -632,166 +632,6 @@ body:not(.no-clips) .btn.add-btn { }
 .em-pct:empty { display: none; }
 
 </style>
-<style>
-/* Tampilan HP (body.m): video besar, satu baris alat, panel muncul di bawah video. */
-.clip .dur { display: none; }
-body.m { --bg: #000; --panel: #15171c; --panel2: #20232a; --panel3: #2c3038; --line: #24272f; --line2: #343842; --muted: #a2a8b4;
-  height: 100dvh; padding: 0; overflow: hidden; overscroll-behavior: none; font-size: 15px; -webkit-tap-highlight-color: transparent; }
-html:has(body.m) { height: 100%; overflow: hidden; }
-.m > .topbar, .m > .layout, .m > .mbar { display: none; }
-.m svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.m-app { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-.m-app button, .m-app label { touch-action: manipulation; }
-
-.m-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px 12px; min-height: 56px; }
-.m-menu { justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 0; background: none; border: 0; font-weight: 700; }
-.m-export { justify-self: end; min-height: 40px; padding: 0 20px; border-radius: 99px; font-size: 15px; }
-.m-mid { font-weight: 700; font-size: 15px; }
-.m #aspectSeg { display: flex; margin-bottom: 14px; border: 0; background: var(--panel2); border-radius: 12px; }
-.m #aspectSeg button { flex: 1; min-height: 46px; border-radius: 12px; }
-.m .m-watch { width: 100%; min-height: 50px; background: var(--panel3); border: 0; margin-top: 6px; }
-
-.m-stage { flex: 1 1 0; min-height: 0; container-type: size; }
-.m .stage-wrap { height: 100%; min-height: 0; padding: 0; background: none; flex-wrap: nowrap; }
-.m .stage { box-shadow: none; border-radius: 8px; background: #0a0b0d; }
-.m .stage.a9x16 { width: min(100cqw, calc(100cqh * 9 / 16)); height: auto; }
-.m .stage.a16x9 { width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; }
-.m .stage.painting { box-shadow: 0 0 0 3px var(--red); }
-.m .stage.focus-pick { box-shadow: 0 0 0 3px var(--yellow); }
-
-/* belum ada video */
-.m.no-clips .m-low, .m.no-clips .m-export, .m.no-clips .m-mid { display: none; }
-.m.no-clips .stage { width: 100%; height: 100%; aspect-ratio: auto; background: #000; }
-.m .stage-empty { background: none; padding: 24px; }
-.m .stage-empty > div { width: min(320px, 100%); display: grid; gap: 12px; background: none; border: 0; box-shadow: none; padding: 0; text-align: center; }
-.m .stage-empty .se-title { font-size: 24px; line-height: 1.2; margin: 0 0 8px; }
-.m .stage-empty .btn { width: 100%; min-height: 56px; margin: 0; font-size: 17px; border-radius: 14px; }
-.m .stage-empty .se-note { color: var(--muted); font-size: 14px; margin: 4px auto 0; max-width: none; width: auto; }
-.m .stage-empty .se-draft { color: var(--text); background: var(--panel2); border: 0; }
-
-.m-low { position: relative; flex: none; background: var(--panel); border-radius: 16px 16px 0 0; margin-top: 8px; }
-.m-hint { margin: 0; padding: 12px 16px 4px; text-align: center; color: var(--muted); font-size: 14px; }
-.m-len b { color: var(--text); margin-left: 6px; }
-.m-cutrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 0; padding: 6px 0 12px 16px; }
-.m-track { padding: 0 44px 0 38px; } /* jauh dari tepi: tidak bentrok dengan gestur kembali Android */
-.m .track { height: 48px; margin: 0; border: 0; border-radius: 6px; background: var(--panel3); }
-.m .track-range { background: rgba(255,255,255,.18); border-color: #fff; border-width: 3px; }
-.m .handle { width: 24px; top: 0; bottom: 0; background: #fff; }
-.m .handle.in { margin-left: -24px; border-radius: 8px 0 0 8px; }
-.m .handle.out { margin-left: 0; border-radius: 0 8px 8px 0; }
-.m-pair .m-cut { background: var(--panel3); border-radius: 10px; margin-top: 10px; }
-.m .handle::before { content: ""; position: absolute; inset: -8px -8px; } /* area sentuh lebih besar */
-.m .handle::after { left: 10px; }
-.m .playhead { top: -5px; bottom: -5px; width: 3px; background: var(--accent); }
-.m .playhead::before { border-top-color: var(--accent); left: -4.5px; }
-
-.m-cut { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 6px; background: none; border: 0; font-weight: 700; font-size: 14px; white-space: nowrap; }
-.m-cut:active, .m-tool:active, .m-item:active { opacity: .6; }
-.m-cutrow #btnPlay, .m-splay { font-size: 0; position: relative; border: 0; }
-.m-cutrow #btnPlay { width: 52px; height: 52px; min-height: 0; min-width: 0; padding: 0; border-radius: 50%; background: #fff; color: #000; }
-.m #btnPlay::before, .m-splay::before { content: ""; position: absolute; left: 50%; top: 50%; translate: -42% -50%; width: 18px; height: 22px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.m.playing #btnPlay::before, .m.playing .m-splay::before { translate: -50% -50%; clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0); }
-
-.m-strip { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
-.m .clip-list { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
-.m .clip-list::-webkit-scrollbar { display: none; }
-.m .clip { flex: none; display: block; padding: 0; border: 0; border-radius: 9px; background: none; }
-.m .clip.sel { box-shadow: 0 0 0 3px #fff; }
-.m .clip .meta, .m .clip .acts, .m .gap-chip { display: none; }
-.m .clip .thumb, .m .clip img { width: 52px; height: 56px; }
-.m .clip .thumb { background: var(--panel3); border-radius: 9px; }
-.m .clip .num, .m .clip .rank-badge { left: 3px; top: 3px; padding: 0 5px; font-size: 12px; }
-.m .clip .dur { display: block; position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.75); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.m-add { flex: none; display: grid; place-items: center; width: 52px; height: 56px; border-radius: 9px; background: var(--panel3); cursor: pointer; }
-.m-main { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 4px 16px 14px; }
-.m-edit, .m-main #btnNextClip { min-height: 56px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800; }
-.m-edit { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--panel3); }
-.m-main #btnNextClip { background: #fff; color: #000; font-size: 0; }
-.m-main #btnNextClip.last { background: var(--accent); color: var(--accent-ink); }
-.m-main #btnNextClip::after { content: attr(data-t); font-size: 16px; }
-.m-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.m-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 6px 2px; background: var(--panel2); border: 0; border-radius: 14px; font-size: 13px; font-weight: 600; line-height: 1.2; }
-.m-tool svg { width: 28px; height: 28px; }
-
-/* panel alat: menutupi bagian bawah saja, video tetap kelihatan */
-.m-sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--panel); border-radius: 16px 16px 0 0; }
-.m-app.open .m-low { height: 312px; }
-.m-back { width: 44px; height: 48px; margin-left: -10px; padding: 0; background: none; border: 0; }
-.m-shead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 16px; border-bottom: 1px solid var(--line); }
-.m-shead b { font-size: 17px; flex: 1; }
-.m-splay { width: 48px; height: 48px; background: none; }
-.m-done { min-height: 48px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-weight: 800; font-size: 16px; }
-.m-sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px 20px; }
-.m-pane > .field:first-child { margin-top: 0; }
-.m .field { font-size: 14px; }
-.m .field .val { color: var(--text); }
-.m .field input:not([type=range], [type=color]), .m .field select { min-height: 48px; font-size: 16px; }
-.m .field input[type=range] { height: 36px; accent-color: #fff; }
-.m .chk { min-height: 48px; display: flex; align-items: center; }
-.m .m-pane .btn, .m .ex-more .btn { min-height: 46px; background: var(--panel3); border: 0; color: var(--text); font-size: 14px; }
-.m .m-pane .fx-acts { justify-content: stretch; }
-.m .m-pane .fx-acts .btn, .m .fx-row .btn { flex: 1 1 auto; }
-.m .fx-head, .m .hint:empty { display: none; }
-.m .brush-card { border: 0; }
-.m #brushToggle { background: #fff; color: #000; min-height: 52px; }
-.m .auto-blur { margin-top: 14px; }
-.m .m-pane #fxZoomReset { color: var(--text); }
-.m .m-pane .btn.active { background: #fff; color: #000; }
-.m .brush-mode { display: flex; }
-.m .brush-mode button { flex: 1; min-height: 44px; }
-.m .seg button.on { background: #fff; color: #000; }
-.m .clip-text { width: 100%; background: none; border: 0; padding: 0 0 8px; }
-.m .land-bar { border: 0; padding: 0; background: none; }
-#btnFull { width: 100%; margin-top: 10px; }
-
-.m-acts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 -8px 8px; }
-.m-act { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 64px; padding: 8px 0; background: none; border: 0; font-size: 12px; font-weight: 600; }
-.m-act.danger { color: #ff7a86; }
-.m-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.m-pair .field { margin: 0 0 10px; }
-.m-pair input { width: 100%; text-align: left; background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 0 12px; }
-.m .fit-bar { display: block; padding: 0; }
-.m .fit-bar .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; border-radius: 0; overflow: visible; }
-.m .fit-bar .seg button { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 104px; padding: 8px 4px; white-space: normal; line-height: 1.25; font-size: 13px; color: var(--text); background: var(--panel2); border-radius: 12px; }
-.m .fit-bar .seg button.on { background: var(--panel2); color: #fff; box-shadow: 0 0 0 3px #fff; }
-.m .fit-ic { border-color: #fff; background-image: linear-gradient(#fff, #fff); }
-.m .fit-ic.fill { background: #fff; }
-.m .fit-ic.blur { background-color: rgba(255,255,255,.35); }
-.m .fit-bar #fitAll { width: 100%; margin-top: 12px; }
-.m .m-fitok { font-size: 15px; margin: 4px 0 8px; }
-.m-more { margin-top: 12px; }
-.m-more summary { padding: 12px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
-
-.m .modal { background: rgba(0,0,0,.65); }
-.m .modal-box { background: var(--panel); border: 0; box-shadow: none; max-height: 90dvh; overflow-y: auto; }
-.m-item { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 0; background: none; border: 0; text-align: left; }
-.m-item small { display: block; color: var(--muted); font-size: 13px; }
-.m-item b { font-size: 16px; }
-.m .tpl-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: none; border: 0; padding: 0; margin: 8px 0 0; }
-.m .tpl-switch button { padding: 12px; min-height: 76px; background: var(--panel2); border-radius: 12px; }
-.m .tpl-switch button.on { background: var(--panel2); box-shadow: 0 0 0 3px #fff; }
-.m .tpl-switch button b, .m .tpl-switch button.on b, .m .tpl-switch button[data-tpl=ranking].on b { color: var(--text); font-size: 14px; }
-.m .tpl-switch button small { font-size: 12px; margin-top: 4px; }
-.m .fit-opts .btn { background: var(--panel2); border: 0; }
-.m .ex-row .seg { border: 0; background: var(--panel2); border-radius: 12px; }
-.m .ex-row .seg button { border-radius: 12px; }
-.m .ex-row .seg button.on { background: #fff; color: #000; }
-.m .toasts { top: calc(62px + env(safe-area-inset-top)); pointer-events: none; }
-.m .toast { pointer-events: auto; background: rgba(32,35,42,.96); border-color: transparent; }
-
-/* HP dimiringkan: video di kiri, kontrol di kanan */
-@media (orientation: landscape) and (max-height: 500px) {
-  .m:not(.no-clips) .m-app { display: grid; grid-template: 56px minmax(0, 1fr) / minmax(0, 1fr) 390px; }
-  .m:not(.no-clips) .m-top { grid-column: 2; }
-  .m:not(.no-clips) .m-stage { grid-row: 1 / 3; grid-column: 1; }
-  .m:not(.no-clips) .m-low { overflow-y: auto; margin: 0; border-radius: 0; }
-}
-@media (max-width: 370px) {
-  .m-top { padding-inline: 10px; } .m-export { padding: 0 14px; }
-  .m-tool { font-size: 11px; } .m-cut { font-size: 13px; gap: 5px; }
-}
-
-</style>
 </head>
 <body>
 <header class="topbar">
@@ -4165,12 +4005,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     stage.className = "stage a" + aspect;
     const r = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(2, Math.round(r.width * dpr)), H = Math.max(2, Math.round(r.height * dpr));
-    if (sc.width !== W || sc.height !== H) { // gambar lama dipertahankan supaya layar tidak berkedip hitam
-      const old = document.createElement("canvas"); old.width = sc.width; old.height = sc.height;
-      if (old.width && old.height) old.getContext("2d").drawImage(sc, 0, 0);
-      sc.width = W; sc.height = H; sc._overlay = "";
-      if (old.width && old.height) sc.getContext("2d").drawImage(old, 0, 0, W, H);
-    }
+    if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
     dirty = true;
   }
   window.addEventListener("resize", applyStageLook);
@@ -4298,7 +4133,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
       const badge = isRank() ? `<span class="rank-badge">#${rankOf(i)}</span>` : `<span class="num">${i + 1}</span>`;
       const sub = isRank() ? `<div class="lab ${c.label ? "" : "empty"}">${esc(c.label || "belum ada label")}</div>` : "";
       el.innerHTML = `
-        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}<span class="dur">${lenOf(c).toFixed(1)}</span></div>
+        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}</div>
         <div class="meta">
           <div class="name" title="${esc(m.name)}">${isLand(c) ? `<span class="orient-tag" title="Isi video landscape">▭ landscape</span>` : ""}${esc(m.name)}</div>
           ${sub}
@@ -4505,12 +4340,12 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     if (document.activeElement !== $("inInput")) $("inInput").value = c.in.toFixed(2);
     if (document.activeElement !== $("outInput")) $("outInput").value = c.out.toFixed(2);
     $("clipLen").textContent = (c.out - c.in).toFixed(2) + "s" + (speedOf(c) !== 1 ? ` → ${lenOf(c).toFixed(2)}s` : "");
-    $("btnPlay").textContent = video.paused ? "▶" : "❚❚"; document.body.classList.toggle("playing", !video.paused);
+    $("btnPlay").textContent = video.paused ? "▶" : "❚❚";
   }
   function refreshCard() {
     const c = sel(); if (!c) return;
     const r = document.querySelector(`.clip[data-id="${c.id}"] .range`);
-    if (r) { r.innerHTML = rangeText(c); r.closest(".clip").querySelector(".dur").textContent = lenOf(c).toFixed(1); }
+    if (r) r.innerHTML = rangeText(c);
     $("totalDur").textContent = `${state.clips.length} klip · ${fmt(totalDuration())}`;
     updateLoopUI();
   }
@@ -5836,7 +5671,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
     $("brushCursor").hidden = true;
     for (const id of ["brushToggle", "btnBrush"]) {
       $(id).classList.toggle("active", on);
-      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Blur teks" : document.body.classList.contains("m") ? "Mulai blur dengan jari" : "🖌 Mulai mengecat";
+      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Blur teks" : "🖌 Mulai mengecat";
     }
     if (on) {
       $("tabs").querySelector('[data-tab="efek"]').click();
@@ -6464,213 +6299,6 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
   Ranking.loadFonts();
   document.fonts && document.fonts.load('500 40px Montserrat').catch(() => {});
   window.__fce = { state, startExport, results };
-})();
-
-</script>
-<script>
-/* Tampilan HP: satu layar tanpa scroll. Kontrol yang sama dari index.html hanya DIPINDAH ke tata letak baru,
-   jadi fungsi, pengaturan dan draft tidak berubah. */
-(() => {
-  "use strict";
-  if (!window.FCAndroid && !matchMedia("(max-width: 760px)").matches) return;
-  const $ = (id) => document.getElementById(id);
-  const mk = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-  const field = (id) => $(id).closest(".field, .chk");
-  const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-  const I = {
-    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    klip: '<circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8.2 8.6 20 17M8.2 15.4 20 7"/>',
-    ukuran: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
-    zoom: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.2v5.6M8.2 11h5.6"/>',
-    efek: '<path d="M5 4v5M5 13v7M12 4v9M12 17v3M19 4v3M19 11v9M2.8 11h4.4M9.8 15h4.4M16.8 9h4.4"/>',
-    teks: '<path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/>',
-    jeda: '<rect x="3" y="5" width="6" height="14" rx="1.5"/><rect x="15" y="5" width="6" height="14" rx="1.5"/><path d="M12 8v2M12 14v2"/>',
-    suara: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
-    blur: '<path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.5-11 6.5-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
-    left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    dup: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 5.5V4H4v11.5h1.5"/>',
-    add: '<path d="M12 5v14M5 12h14"/>', del: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/>',
-    draft: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H10l2 2.5h6.5A1.5 1.5 0 0 1 20 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/>',
-    baru: '<path d="M6 3.5h8l4 4v13H6zM12 10.5v6M9 13.5h6"/>',
-    awal: '<path d="M5 5v14M20 12H9M13 8l-4 4 4 4"/>', akhir: '<path d="M19 5v14M4 12h11M11 8l4 4-4 4"/>',
-  };
-  document.body.classList.add("m");
-
-  const app = mk(`<div class="m-app">
-    <header class="m-top">
-      <button type="button" class="m-menu" id="mMenu">${ic(I.menu)}<span>Menu</span></button>
-      <span class="m-mid"></span>
-      <button type="button" class="btn primary m-export" id="mExport">Export</button>
-    </header>
-    <div class="m-stage"></div>
-    <div class="m-low">
-      <p class="m-hint">Geser pegangan putih untuk memotong <span class="m-len"></span></p>
-      <div class="m-cutrow"><div class="m-track"></div></div>
-      <div class="m-strip"></div>
-      <div class="m-main"><button type="button" class="m-edit" id="mEdit">${ic(I.efek)}Edit</button></div>
-      <section class="m-sheet" hidden><div class="m-shead"><button type="button" class="m-back" aria-label="Kembali ke daftar alat">${ic(I.left)}</button><b></b><button type="button" class="m-splay" aria-label="Putar / jeda"></button><button type="button" class="m-done">Selesai</button></div><div class="m-sbody"></div></section>
-    </div>
-  </div>`);
-  const q = (s) => app.querySelector(s);
-  document.body.prepend(app);
-  app.prepend($("browserWarn"));
-
-  // atas + layar video
-  q(".m-stage").append(document.querySelector(".stage-wrap"));
-  $("mExport").onclick = () => $("mbExport").click();
-  document.querySelector(".stage-empty > div").replaceChildren(
-    mk(`<p class="se-title">Mau edit video apa?</p>`),
-    mk(`<label for="fileInput3" class="btn primary se-add">${ic(I.add)}Pilih video</label>`),
-    mk(`<button type="button" class="btn se-draft">${ic(I.draft)}Buka draft</button>`),
-    mk(`<p class="se-note">Bisa pilih beberapa video sekaligus. Semua diproses di perangkat ini.</p>`));
-  document.querySelector(".se-draft").onclick = () => $("mbDraft").click();
-
-  // potong
-  q(".m-len").append($("clipLen"));
-  q(".m-track").append($("track"));
-  const inB = $("btnSetIn"), outB = $("btnSetOut");
-  inB.innerHTML = ic(I.awal) + "Potong awal"; outB.innerHTML = "Potong akhir" + ic(I.akhir);
-  inB.className = outB.className = "m-cut";
-  $("btnPlay").setAttribute("aria-label", "Putar / jeda");
-  q(".m-cutrow").prepend($("btnPlay"));
-
-  // deretan klip
-  q(".m-strip").append($("clipList"), mk(`<label for="fileInput3" class="m-add" aria-label="Tambah video">${ic(I.add)}</label>`));
-  q(".m-main").append($("btnNextClip"));
-  $("mEdit").onclick = () => openSheet("alat");
-  const addBtn = q(".m-add");
-  const follow = () => {
-    $("clipList").append(addBtn);
-    const n = document.querySelectorAll(".clip").length, i = [...document.querySelectorAll(".clip")].findIndex((e) => e.classList.contains("sel"));
-    q(".m-mid").textContent = n ? `Video ${i + 1} dari ${n}` : "";
-    const next = i < n - 1 ? "Video berikutnya" : "Selesai, Export";
-    $("btnNextClip").classList.toggle("last", i >= n - 1);
-    if ($("btnNextClip").dataset.t !== next) $("btnNextClip").dataset.t = next;
-    const s = document.querySelector(".clip.sel"), l = $("clipList");
-    if (s) l.scrollTo({ left: s.offsetLeft - l.offsetLeft - l.clientWidth / 2 + s.offsetWidth / 2, behavior: "smooth" });
-  };
-  let fq = 0;
-  new MutationObserver((ms) => {
-    if (ms.every((m) => [...m.addedNodes, ...m.removedNodes].every((x) => x === addBtn) && m.type === "childList")) return;
-    cancelAnimationFrame(fq); fq = requestAnimationFrame(() => { follow(); syncSheet(); });
-  }).observe($("clipList"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-
-  // ---- panel alat
-  const card = (act) => { const b = document.querySelector(`.clip.sel [data-act="${act}"]`); if (b) b.click(); };
-  const big = (icon, text, fn, cls = "") => { const b = mk(`<button type="button" class="m-act ${cls}">${ic(I[icon])}<span>${text}</span></button>`); b.onclick = fn; return b; };
-  const row = (cls, ...n) => { const d = document.createElement("div"); d.className = cls; d.append(...n); return d; };
-  const tpl = (t, ...n) => { const d = row("", ...n); d.dataset.tpl = t; return d; };
-  const more = (title, ...n) => { const d = mk(`<details class="m-more"><summary>${title}</summary></details>`); d.append(...n); return d; };
-  const rename = (id, text) => { const l = field(id), t = [...l.childNodes].find((x) => x.nodeType === 3 && x.data.trim()); if (t) t.data = text + " "; return l; };
-  const kids = (name) => [...document.querySelector(`.tab[data-tab="${name}"]`).children];
-
-  $("btnFull").textContent = "Pakai video penuh"; $("btnPrevF").textContent = "‹ 1 frame"; $("btnNextF").textContent = "1 frame ›";
-  $("fitAll").textContent = "Pakai untuk semua klip";
-  for (const [k, t] of [["fill", "Penuh layar"], ["fit", "Utuh, bar hitam"], ["blur", "Utuh, latar blur"]])
-    $("fitSeg").querySelector(`[data-fit="${k}"]`).innerHTML = `<i class="fit-ic ${k === "fit" ? "" : k}"></i><span>${t}</span>`;
-  $("fxPick").textContent = "Pilih titik di video"; $("fxCenter").textContent = "Tengah"; $("fxZoomReset").textContent = "Tanpa zoom";
-  $("fxUndo").textContent = "Batalkan"; $("fxReset").textContent = "Hapus efek"; $("fxAll").textContent = "Pakai untuk semua klip";
-  const defFit = more("Bawaan untuk video baru", tpl("ranking", field("s_rk_fit")), tpl("jeda", field("s_fit_9x16"), field("s_fit_16x9")));
-
-  const PANES = {
-    alat: ["Mau edit apa?", () => [row("m-tools")]],
-    klip: ["Urutan & hapus", () => [
-      row("m-acts", big("left", "Geser kiri", () => card("up")), big("right", "Geser kanan", () => card("down")), big("dup", "Duplikat", () => card("dup")),
-        big("add", "Momen lain", () => $("btnSplitMoment").click()), big("del", "Hapus", () => { closeSheet(); card("del"); }, "danger")),
-      row("m-pair", mk(`<label class="field">Mulai (detik)</label>`), mk(`<label class="field">Selesai (detik)</label>`)),
-      row("m-pair", $("btnPrevF"), $("btnNextF")), row("m-pair", inB, outB), $("btnFull"), $("chkLoop").closest("label"), $("landBar")]],
-    ukuran: ["Ukuran layar", () => [$("aspectSeg"), $("fitBar"), mk(`<p class="hint m-fitok">Bentuk video ini sudah pas dengan layar, jadi tidak perlu diatur.</p>`), defFit]],
-    zoom: ["Zoom", () => [field("fxZoom"), field("fxMotion"), document.querySelector(".fx-focus")]],
-    efek: ["Kecepatan & warna", () => [field("fxSpeed"), field("fxBri"), field("fxCon"), field("fxSat"), field("fxFlip"), $("fxUndo").parentNode]],
-    teks: ["Teks", () => [$("clipText"), ...kids("teks")]],
-    jeda: ["Jeda antar klip", () => kids("tampilan")],
-    suara: ["Suara", () => kids("audio")],
-    blur: ["Blur tulisan", () => [$("brushCard")]],
-  };
-  const LABEL = { klip: "Urutan, hapus", ukuran: "Ukuran layar", zoom: "Zoom", efek: "Kecepatan, warna", teks: "Teks", jeda: "Jeda", suara: "Suara", blur: "Blur tulisan" };
-  const sheet = q(".m-sheet"), body = q(".m-sbody");
-  let cur = "";
-  for (const k in PANES) {
-    const p = document.createElement("div"); p.className = "m-pane"; p.dataset.k = k; p.hidden = true;
-    p.append(...PANES[k][1]()); body.append(p);
-    if (k === "alat") continue;
-    const b = mk(`<button type="button" class="m-tool" data-k="${k}">${ic(I[k])}<span>${LABEL[k]}</span></button>`);
-    b.onclick = () => openSheet(k); q(".m-tools").append(b);
-  }
-  const klip = body.querySelector('.m-pane[data-k="klip"]').querySelector(".m-pair").children;
-  klip[0].append($("inInput")); klip[1].append($("outInput"));
-  for (const h of body.querySelectorAll('.m-pane[data-k="jeda"] h3')) h.remove(); // isinya sudah jelas dari judul panel
-  // blur: kuas manual dulu, pencarian otomatis di bawahnya
-  const bc = $("brushCard"), auto = bc.querySelector(".auto-blur");
-  for (const h of bc.querySelectorAll(":scope > .hint")) h.remove();
-  $("brushToggle").textContent = "Mulai blur dengan jari";
-  bc.prepend(mk(`<p class="hint">Tekan tombol ini, lalu usap tulisan di video yang mau disamarkan.</p>`), $("brushToggle"));
-  bc.append(auto);
-  auto.querySelector("b").textContent = "Blur tulisan otomatis"; auto.querySelector("small").textContent = "Dicari sendiri setiap kali kamu menambah video.";
-  $("autoBlurOne").textContent = "Cari di klip ini"; $("autoBlurAll").textContent = "Cari di semua klip";
-  $("aspectSeg").querySelector('[data-aspect="9x16"]').textContent = "9:16 Shorts"; $("aspectSeg").querySelector('[data-aspect="16x9"]').textContent = "16:9 YouTube";
-  // tonton hasil dulu, tepat di atas tombol Export
-  $("btnFs2").textContent = "Tonton hasilnya dulu"; $("btnFs2").classList.add("m-watch"); $("exGo").before($("btnFs2"));
-  // kualitas ikut menu Export
-  $("exportModal").querySelector(".ex-more").append(rename("s_quality", "Kualitas file"), field("s_hd_look"));
-
-  function openSheet(k) {
-    leaveMode(); cur = k; sheet.hidden = false; app.classList.add("open");
-    sheet.querySelector(".m-back").hidden = k === "alat";
-    sheet.querySelector("b").textContent = PANES[k][0];
-    for (const p of body.children) p.hidden = p.dataset.k !== k;
-    body.scrollTop = 0; syncSheet();
-  }
-  function leaveMode() {
-    if (!$("paintBadge").hidden) $("paintDone").click();
-    if (!$("pickBadge").hidden) $("pickCancel").click();
-  }
-  function closeSheet() {
-    if (!cur) return false;
-    leaveMode();
-    if (document.activeElement) document.activeElement.blur();
-    cur = ""; sheet.hidden = true; app.classList.remove("open"); return true;
-  }
-  function syncSheet() {
-    if (!document.querySelector(".clip")) closeSheet();
-    q(".m-fitok").hidden = !$("fitBar").hidden;
-  }
-  new MutationObserver(syncSheet).observe($("fitBar"), { attributes: true, attributeFilter: ["hidden"] });
-  sheet.querySelector(".m-done").onclick = closeSheet;
-  sheet.querySelector(".m-back").onclick = () => openSheet("alat");
-  sheet.querySelector(".m-splay").onclick = () => $("btnPlay").click();
-
-  // ---- menu proyek
-  const menu = mk(`<div class="modal m-menubox" id="mMenuModal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-label="Menu">
-    <div class="ex-head"><h2>Menu</h2><button type="button" class="fs-x sm-x" id="mMenuX" aria-label="Tutup">✕</button></div>
-    <button type="button" class="m-item" id="mDraft">${ic(I.draft)}<span><b>Draft</b><small>Simpan atau buka editan</small></span></button>
-    <button type="button" class="m-item" id="mNew">${ic(I.baru)}<span><b>Proyek baru</b><small>Mulai dari kosong, editan sekarang tersimpan di Draft</small></span></button>
-    <h3>Gaya video</h3></div></div>`);
-  document.body.append(menu);
-  menu.firstElementChild.append($("tplSwitch"));
-  $("tplSwitch").querySelector('[data-tpl="jeda"] small').textContent = "Jeda di antara klip, 9:16 dan 16:9";
-  $("tplSwitch").querySelector('[data-tpl="ranking"] small').textContent = "Daftar nomor 5 sampai 1, 9:16";
-  const closeMenu = () => { if (menu.hidden) return false; menu.hidden = true; return true; };
-  $("mMenu").onclick = () => { menu.hidden = false; };
-  $("mMenuX").onclick = closeMenu;
-  menu.addEventListener("click", (e) => { if (e.target === menu || e.target.closest("#tplSwitch button")) setTimeout(closeMenu); });
-  $("mDraft").onclick = () => { closeMenu(); $("mbDraft").click(); };
-  $("mNew").onclick = () => { closeMenu(); $("btnReset").dataset.sure = "1"; $("btnReset").click(); }; // editan sekarang disimpan otomatis dulu
-
-  // ketuk video = putar / jeda
-  let tap = null;
-  const st = $("stage");
-  st.addEventListener("pointerdown", (e) => {
-    tap = e.target.closest("button, label, .stage-empty") || st.classList.contains("painting") || !$("pickBadge").hidden ? null : [e.clientX, e.clientY];
-  }, true);
-  st.addEventListener("click", (e) => {
-    if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && document.querySelector(".clip")) $("btnPlay").click();
-    tap = null;
-  });
-  new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(st);
-  window.__fcSheetBack = () => closeMenu() || (cur && cur !== "alat" ? (openSheet("alat"), true) : closeSheet()); // tombol kembali Android
-  follow(); syncSheet();
-  window.dispatchEvent(new Event("resize"));
 })();
 
 </script>
