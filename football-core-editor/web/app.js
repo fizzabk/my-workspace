@@ -371,7 +371,7 @@
       const badge = isRank() ? `<span class="rank-badge">#${rankOf(i)}</span>` : `<span class="num">${i + 1}</span>`;
       const sub = isRank() ? `<div class="lab ${c.label ? "" : "empty"}">${esc(c.label || "belum ada label")}</div>` : "";
       el.innerHTML = `
-        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}</div>
+        <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}${badge}<span class="dur">${lenOf(c).toFixed(1)}</span></div>
         <div class="meta">
           <div class="name" title="${esc(m.name)}">${isLand(c) ? `<span class="orient-tag" title="Isi video landscape">▭ landscape</span>` : ""}${esc(m.name)}</div>
           ${sub}
@@ -578,12 +578,12 @@
     if (document.activeElement !== $("inInput")) $("inInput").value = c.in.toFixed(2);
     if (document.activeElement !== $("outInput")) $("outInput").value = c.out.toFixed(2);
     $("clipLen").textContent = (c.out - c.in).toFixed(2) + "s" + (speedOf(c) !== 1 ? ` → ${lenOf(c).toFixed(2)}s` : "");
-    $("btnPlay").textContent = video.paused ? "▶" : "❚❚";
+    $("btnPlay").textContent = video.paused ? "▶" : "❚❚"; document.body.classList.toggle("playing", !video.paused);
   }
   function refreshCard() {
     const c = sel(); if (!c) return;
     const r = document.querySelector(`.clip[data-id="${c.id}"] .range`);
-    if (r) r.innerHTML = rangeText(c);
+    if (r) { r.innerHTML = rangeText(c); r.closest(".clip").querySelector(".dur").textContent = lenOf(c).toFixed(1); }
     $("totalDur").textContent = `${state.clips.length} klip · ${fmt(totalDuration())}`;
     updateLoopUI();
   }
@@ -1909,7 +1909,7 @@
     $("brushCursor").hidden = true;
     for (const id of ["brushToggle", "btnBrush"]) {
       $(id).classList.toggle("active", on);
-      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Blur teks" : "🖌 Mulai mengecat";
+      $(id).textContent = on ? "✓ Selesai mengecat" : id === "btnBrush" ? "🖌 Blur teks" : document.body.classList.contains("m") ? "Mulai blur dengan jari" : "🖌 Mulai mengecat";
     }
     if (on) {
       $("tabs").querySelector('[data-tab="efek"]').click();

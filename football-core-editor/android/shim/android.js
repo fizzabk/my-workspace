@@ -103,6 +103,7 @@
     if (open("paintBadge")) { $("paintDone").click(); return true; }
     if (open("pickBadge")) { $("pickCancel").click(); return true; }
     if ($("btnSeq").classList.contains("live")) { $("btnSeq").click(); return true; }
+    if (window.__fcSheetBack && window.__fcSheetBack()) return true;
     return false;
   };
 
