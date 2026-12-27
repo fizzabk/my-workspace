@@ -20,7 +20,7 @@
     rk_subtitle: "The last one is the craziest (fr)", rk_center: "football core.",
     rk_label_color: "#ff2b3d", rk_countdown: true, rk_accumulate: false,
     rk_gap_duration: 0.6, rk_gap_at_end: true, rk_fit: "fill",
-    loop_end: false, loop_seconds: 2, split_mode: "long", split_max_sec: 30, split_max_clips: 6,
+    loop_end: false, loop_seconds: 2, split_mode: "both", split_max_sec: 0, split_max_clips: 8, split8: true,
     auto_landscape: true, auto_blur_text: false, asli: true,
   };
   const BITRATE = { terbaik: 32e6, tinggi: 16e6, cepat: 8e6 }; // untuk 1080p60
@@ -32,6 +32,7 @@
   function mergeSettings(old) {
     const s = { ...DEFAULTS, ...old };
     if (Object.keys(old).length && !old.asli) { s.auto_blur_text = false; if (s.quality === "tinggi") s.quality = "terbaik"; s.asli = true; }
+    if (!old.split8) { s.split_max_sec = 0; s.split_max_clips = 8; s.split8 = true; } // sekarang: 8 klip per Short, tanpa batas durasi
     return s;
   }
   const IS_PHONE = window.matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)").matches;
@@ -1565,7 +1566,8 @@
   }
 
   // ---- export long 16:9 + pecah jadi Shorts 9:16
-  function planShorts(maxSec, maxClips) {
+  function planShorts(limitSec, maxClips) { // limitSec 0 = tanpa batas durasi, tiap Short penuh sesuai jumlah klip
+    const maxSec = limitSec || Infinity;
     const groups = [];
     let cur = [];
     const durOf = (g) => withClips(g, () => buildSeq("9x16").reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0));
@@ -1578,7 +1580,7 @@
     if (cur.length) groups.push(cur);
     // ratakan: hindari Short terakhir yang terlalu sedikit klipnya (mis. 3+3+1 jadi 3+2+2)
     const k = groups.length, all = groups.flat();
-    if (k > 1) {
+    if (k > 1 && limitSec) {
       const even = [];
       let at = 0;
       for (let g = 0; g < k; g++) { const size = Math.floor(all.length / k) + (g < all.length % k ? 1 : 0); even.push(all.slice(at, at + size)); at += size; }
@@ -1598,10 +1600,13 @@
     ul.innerHTML = "";
     plan.forEach((g, i) => {
       const li = document.createElement("li");
-      li.innerHTML = `<b>Short ${i + 1}</b><span>klip ${g.first}${g.last !== g.first ? "–" + g.last : ""} · ${g.clips.length} klip</span><span class="${g.dur > 60 ? "warn-txt" : ""}">${fmt(g.dur)}</span>` +
+      li.innerHTML = `<b>Short ${i + 1}</b><span>klip ${g.first}${g.last !== g.first ? "–" + g.last : ""} · ${g.clips.length} klip</span><span class="${g.dur > 180 ? "warn-txt" : ""}">${fmt(g.dur)}</span>` +
         (g.trimmed ? `<small class="warn-txt">klip dipotong supaya tidak lebih dari ${S().split_max_sec} detik</small>` : "");
       ul.appendChild(li);
     });
+    const lastG = plan[plan.length - 1], per = S().split_max_clips;
+    $("spNote").textContent = plan.some((g) => g.dur > 180) ? "Ada Short lebih dari 3 menit. YouTube tidak menghitungnya sebagai Shorts, jadi kurangi klip atau batasi durasinya."
+      : !S().split_max_sec && lastG && lastG.clips.length < per ? `Total ${state.clips.length} klip, jadi Short ${plan.length > 1 ? "terakhir" : "ini"} berisi ${lastG.clips.length} klip.` : "";
     const n = (mode !== "short" ? 1 : 0) + (mode !== "long" ? plan.length : 0);
     const secs = (mode !== "short" ? withClips(state.clips, () => buildSeq("16x9").reduce((t, it) => t + (it.gap ? it.dur : lenOf(it.clip)), 0)) : 0) + (mode !== "long" ? plan.reduce((a, g) => a + g.dur, 0) : 0);
     $("spSummary").textContent = `${n} video akan dibuat. Perkiraan waktu export: sekitar ${fmt(secs)}${n > 1 ? " (direkam satu per satu)" : ""}.`;
@@ -1610,10 +1615,10 @@
   }
   function openSplit() {
     if (!state.clips.length) { toast("Tambahkan video dulu", "warn"); return; }
-    const m = S().split_mode || "long";
+    const m = S().split_mode === "short" ? "short" : "both"; // menu ini dibuka memang untuk membuat Shorts
     document.querySelector(`input[name="spMode"][value="${m}"]`).checked = true;
-    $("spMaxSec").value = String(S().split_max_sec || 30);
-    $("spMaxClips").value = String(S().split_max_clips || 6);
+    $("spMaxSec").value = String(S().split_max_sec || 0);
+    $("spMaxClips").value = String(S().split_max_clips || 8);
     $("spLoop").checked = !!S().loop_end;
     renderSplit();
     $("splitModal").hidden = false;

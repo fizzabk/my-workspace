@@ -581,27 +581,28 @@
     </div>
     <div id="spShorts" class="sp-shorts">
       <div class="two-eq">
-        <label class="field">Durasi maksimal per Short
-          <select id="spMaxSec">
-            <option value="20">± 20 detik</option>
-            <option value="30">± 30 detik</option>
-            <option value="45">± 45 detik</option>
-            <option value="60">± 60 detik</option>
-          </select>
-        </label>
-        <label class="field">Klip per Short maksimal
+        <label class="field">Klip per Short
           <select id="spMaxClips">
             <option value="3">3 klip</option>
             <option value="4">4 klip</option>
             <option value="5">5 klip</option>
             <option value="6">6 klip</option>
             <option value="8">8 klip</option>
+            <option value="10">10 klip</option>
+          </select>
+        </label>
+        <label class="field">Batas durasi
+          <select id="spMaxSec">
+            <option value="0">Tanpa batas</option>
+            <option value="30">± 30 detik</option>
+            <option value="60">± 60 detik</option>
           </select>
         </label>
       </div>
       <label class="chk"><input id="spLoop" type="checkbox"> 🔁 Loop mulus di setiap Short</label>
-      <p class="hint">Klip dibagi berurutan. Short baru dimulai kalau durasi atau jumlah klipnya sudah mencapai batas. Jeda di Shorts selalu hitam polos (tanpa glitch warna), teks hanya saat jeda.</p>
+      <p class="hint">Klip dibagi berurutan. Jeda di Shorts selalu hitam polos (tanpa glitch warna), teks hanya saat jeda.</p>
       <ul id="spList" class="sp-list"></ul>
+      <p id="spNote" class="hint warn-txt"></p>
     </div>
     <p id="spSummary" class="hint"></p>
     <div class="em-acts">
