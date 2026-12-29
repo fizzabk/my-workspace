@@ -37,3 +37,10 @@ Bobot bawaan 1. Angka 100% hanya muncul bila semua komponen yang berbobot sudah 
 
 - Beranda: pekerjaan hari ini dan catatan terbaru di atas, lalu kotak menu per tema (Pekerjaan, Jaringan Site OBI, Keuangan, Pribadi). Jadwal sholat, rokok, kebiasaan, fokus, dan pintasan ada di halaman Pribadi.
 - Jaringan: unit dan channel radio, jalur fiber optic, dan data core di dalam tiap jalur. Warna tube dan core mengikuti urutan TIA-598 (12 warna), jumlah core per tube bisa diubah.
+
+## Fitur 1.5
+
+- Pekerjaan bisa berulang (jadwal berikutnya dibuat saat dicentang; tidak ikut persen project) dan dipecah jadi langkah-langkah.
+- Pemasukan (`+gaji 5jt`), arus uang, laporan mingguan/bulanan, dan salin ke Excel.
+- Menu dan tampilan: pilih menu yang dipakai, warna, dan ukuran teks.
+- `publik/`: versi dengan login untuk umum, lihat `publik/README.md`.
