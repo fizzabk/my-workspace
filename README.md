@@ -5,7 +5,7 @@ Aplikasi workspace pribadi untuk HP dan komputer: pekerjaan harian, rencana beso
 ## Memakai
 
 - **Browser**: buka `index.html`. Tidak ada yang perlu dipasang.
-- **Android 8 ke atas**: pasang APK hasil `android/build.sh` (cara merakit ada di awal berkas itu). Berjalan tanpa internet dan tanpa izin apa pun.
+- **Android 8 ke atas**: pasang APK hasil `android/build.sh` (cara merakit ada di awal berkas itu). Berjalan tanpa internet. Izin yang diminta: notifikasi (pengingat) dan lokasi perkiraan (jadwal sholat); keduanya boleh ditolak.
 
 ## Data
 
@@ -26,3 +26,9 @@ Berdasarkan kata kunci di tabel `RULE` pada `index.html`. Kalau penilaian diubah
 - Checklist di catatan project: 0% atau 100%, bobot 1. Bisa dimatikan per project.
 
 Bobot bawaan 1. Angka 100% hanya muncul bila semua komponen yang berbobot sudah selesai.
+
+## Pengingat dan jadwal sholat
+
+- Hanya APK yang bisa berbunyi. Halaman web menghitung daftar pengingat 60 hari ke depan dan `Reminders.java` memasang alarm untuk yang terdekat satu per satu, termasuk setelah HP dinyalakan ulang. Buka aplikasi sesekali supaya daftarnya diperbarui.
+- Jadwal sholat dihitung di perangkat: Subuh 20 derajat, Isya 18 derajat, Ashar mazhab Syafii, ihtiyat 2 menit, Imsak 10 menit sebelum Subuh. Bisa berbeda 1-2 menit dari jadwal resmi setempat.
+- Lokasi dari HP dibulatkan (sekitar 1 km) dan hanya disimpan di HP itu.
