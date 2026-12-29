@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workspace pribadi</title>
-<meta name="claude:search" content="Aplikasi workspace pribadi berbahasa Indonesia untuk HP dan komputer, mirip Notion: pekerjaan harian, mingguan, bulanan dan yang selesai, papan kanban, project dengan persentase otomatis, halaman catatan berblok, serta pengeluaran harian dengan rekap otomatis perlu dan tidak perlu. Bagian atasnya ilustrasi gunung dan sawah yang mengikuti jam. Personal dashboard, to-do list, expense tracker, planner.">
+<meta name="claude:search" content="Aplikasi workspace pribadi berbahasa Indonesia untuk HP dan komputer, mirip Notion: pekerjaan harian, rencana besok, mingguan, bulanan dan yang selesai, papan kanban, project dengan persentase otomatis, halaman catatan berblok, serta pengeluaran harian dengan rekap otomatis perlu dan tidak perlu. Bagian atasnya ilustrasi gunung dan sawah yang mengikuti jam. Personal dashboard, to-do list, expense tracker, planner.">
 <meta name="theme-color" content="#0f3b2b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;700&display=swap">
@@ -87,6 +87,7 @@ main{padding-block:22px 110px}
 .t .tx{flex:1;text-align:left;padding:11px 4px;overflow-wrap:anywhere;font-weight:600;line-height:1.35}
 .t .tx small{display:flex;flex-wrap:wrap;gap:2px 10px;font-weight:400;font-size:14px;color:var(--dim);margin-top:2px}
 .t.off .tx>span{text-decoration:line-through;color:var(--dim)}
+.t .mv{flex:none;align-self:center;background:var(--well);font-weight:600;font-size:14px;padding:0 12px}.t .mv:hover{background:var(--line)}.t .tx small b{color:var(--ink)}
 .flag{background:var(--hot);color:var(--hotink);border-radius:7px;padding:0 7px;font-weight:700}
 .grp{padding-top:14px}.grp:first-child{padding-top:0}.grp h3{display:flex;justify-content:space-between;gap:10px;padding-bottom:4px}.grp h3 span{color:var(--dim);font-weight:500}
 .pb{height:10px;border-radius:9px;background:var(--well);overflow:hidden}.pb i{display:block;height:100%;background:var(--need);border-radius:9px}.pb.over i{background:var(--hot)}
@@ -206,9 +207,10 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;max
 <main class="wrap" id="main">
 <div class="view" id="v-beranda">
 <div class="intro" id="intro" hidden><p>Workspace Anda masih kosong. Tulis sesuatu di bawah, atau isi dengan contoh dulu untuk melihat semuanya bekerja.</p><button class="pri" type="button" id="demo">Isi dengan contoh</button></div>
-<form class="quick" id="fQ"><div class="row"><input id="qQ" placeholder="Tulis pekerjaan, atau: kopi 18rb" aria-label="Tambah cepat" maxlength="300" autocomplete="off"><button class="pri">Simpan</button></div><p class="dim" id="qP" hidden></p></form>
+<form class="quick" id="fQ"><div class="row"><input id="qQ" placeholder="Pekerjaan, atau kopi 18rb" aria-label="Tambah cepat" maxlength="300" autocomplete="off"><button class="pri">Simpan</button></div><p class="dim" id="qP" hidden></p></form>
 <div class="two"><section class="card"><div class="head"><h2>Pekerjaan hari ini</h2><button class="sec" type="button" data-go="pekerjaan">Buka</button></div><div id="hT"></div></section>
 <section class="card"><div class="head"><h2>Pengeluaran hari ini</h2><button class="sec" type="button" data-go="uang">Buka</button></div><div id="hM"></div></section></div>
+<section class="card"><div class="head"><h2>Rencana besok</h2><button class="sec" type="button" data-a="toN">Susun</button></div><div id="hB"></div></section>
 <div class="two"><section class="card"><div class="head"><h2>Kebiasaan</h2></div><div id="habits"></div><form class="row" id="fH" style="margin-top:10px"><input id="qH" placeholder="Kebiasaan baru" aria-label="Kebiasaan baru" maxlength="80"><button class="sec">Tambah</button></form></section>
 <div class="stk"><section class="card" id="hPc"><div class="head"><h2>Project berjalan</h2><button class="sec" type="button" data-go="project">Buka</button></div><div id="hP"></div></section><div id="tSlot"></div><section class="card"><div class="head"><h2>Fokus 7 hari</h2><b id="fsum"></b></div><div class="week" id="week"></div></section>
 <section class="card"><div class="head"><h2>Pintasan</h2><button class="sec" type="button" data-a="newL">Tambah</button></div><div id="links"></div></section></div></div>
@@ -226,7 +228,8 @@ dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;max
 
 <dialog id="dT" aria-label="Pekerjaan"><form><h2>Pekerjaan</h2><label>Judul<input id="tT" required maxlength="300"></label>
 <div class="pair"><label>Jenis<select id="tK"><option value="h">Harian</option><option value="w">Mingguan</option><option value="m">Bulanan</option></select></label><label>Tanggal<input id="tD" type="date"></label></div>
-<div class="pair"><label>Status<select id="tS"><option value="0">Rencana</option><option value="1">Dikerjakan</option><option value="2">Selesai</option></select></label><label>Project<input id="tP" list="pl" maxlength="60"></label></div>
+<div class="pair"><label>Jam (opsional)<input id="tJ" type="time"></label><label>Status<select id="tS"><option value="0">Rencana</option><option value="1">Dikerjakan</option><option value="2">Selesai</option></select></label></div>
+<label>Project<input id="tP" list="pl" maxlength="60"></label>
 <div class="pair" id="tW"><label>Bobot di project<input id="tB" inputmode="decimal" maxlength="8"></label><label id="tRl">Kemajuan (%)<input id="tR" type="number" min="0" max="100"></label></div>
 <label>Catatan<textarea id="tC" rows="3" maxlength="5000"></textarea></label><label class="cb"><input type="checkbox" id="tH">Tandai penting</label>
 <div class="acts"><button type="button" class="del">Hapus</button><button type="button" class="sec" data-x>Batal</button><button class="pri">Simpan</button></div></form></dialog>
@@ -368,9 +371,9 @@ function addMoney(n,a,d,p=''){const j=judge(n);write('money',uid(),{n:n||'Pengel
 
 /* ---------- potongan tampilan ---------- */
 const DUE=t=>{if(!t.d)return'';const k=key(),l=t.s!=2&&t.d<k,kd=t.k||'h';const n=kd==='w'?`Minggu ${sd(per('w',t.d).a)}`:kd==='m'?fmt(parse(t.d),{month:'long'}):t.d===k?'Hari ini':t.d===key(plus(1))?'Besok':sd(t.d);return`<span class="${l?'late':''}">${l?'Terlambat, ':''}${esc(n)}</span>`};
-const META=(t,due=true)=>`${t.hi?'<span class="flag">Penting</span>':''}${t.s==1?`<span>Dikerjakan${t.pw||t.pr!=null&&t.pr!==''?` ${nf(tpr(t)*100)}%`:''}</span>`:''}${t.pw&&bob(t.w)!==1?`<span>Bobot ${nf(bob(t.w))}</span>`:''}${t.p?`<span>${esc(t.p)}</span>`:''}${due?DUE(t):''}${t.c?`<span>${esc(String(t.c).split('\n')[0].slice(0,60))}</span>`:''}`;
-const TASK=(t,due)=>`<div class="t ${t.s==2?'off':''}"><button class="ck" data-a="ck" data-id="${esc(t.id)}" aria-pressed="${t.s==2}" aria-label="Selesai: ${esc(t.t)}"><i>${ic('ok')}</i></button><button class="tx" data-a="ed" data-id="${esc(t.id)}"><span>${esc(t.t)}</span><small>${META(t,due)}</small></button></div>`;
-const TASKS=(a,e,due)=>[...a].sort((x,y)=>(x.s==2)-(y.s==2)||!!y.hi-!!x.hi||(x.o||0)-(y.o||0)).map(t=>TASK(t,due)).join('')||`<p class="empty">${e}</p>`;
+const META=(t,due=true)=>`${t.j?`<b>${esc(String(t.j).replace(':','.'))}</b>`:''}${t.hi?'<span class="flag">Penting</span>':''}${t.s==1?`<span>Dikerjakan${t.pw||t.pr!=null&&t.pr!==''?` ${nf(tpr(t)*100)}%`:''}</span>`:''}${t.pw&&bob(t.w)!==1?`<span>Bobot ${nf(bob(t.w))}</span>`:''}${t.p?`<span>${esc(t.p)}</span>`:''}${due?DUE(t):''}${t.c?`<span>${esc(String(t.c).split('\n')[0].slice(0,60))}</span>`:''}`;
+const TASK=(t,due,mv)=>`<div class="t ${t.s==2?'off':''}"><button class="ck" data-a="ck" data-id="${esc(t.id)}" aria-pressed="${t.s==2}" aria-label="Selesai: ${esc(t.t)}"><i>${ic('ok')}</i></button><button class="tx" data-a="ed" data-id="${esc(t.id)}"><span>${esc(t.t)}</span><small>${META(t,due)}</small></button>${mv?`<button class="mv" data-a="tmw" data-id="${esc(t.id)}" aria-label="Pindahkan ke besok: ${esc(t.t)}">Ke besok</button>`:''}</div>`;
+const TASKS=(a,e,due,mv)=>[...a].sort((x,y)=>(x.s==2)-(y.s==2)||(x.j||'99').localeCompare(y.j||'99')||!!y.hi-!!x.hi||(x.o||0)-(y.o||0)).map(t=>TASK(t,due,mv)).join('')||`<p class="empty">${e}</p>`;
 const GRP=(h,r,b)=>`<div class="grp"><h3>${h}<span>${r}</span></h3>${b}</div>`;
 const PB=(a,b,over)=>`<div class="pb ${over?'over':''}"><i style="width:${b?Math.min(100,a/b*100):0}%"></i></div>`;
 const cnt=a=>a.length?`${a.filter(t=>t.s==2).length} dari ${a.length} selesai`:'';
@@ -383,7 +386,7 @@ const VIEWS=[['beranda','Beranda'],['pekerjaan','Kerja'],['project','Project'],[
 const U={v:'beranda',wm:'h',wa:key(),mm:'h',ma:key(),mf:-1,cp:null,cn:null};
 $('nav').innerHTML=VIEWS.map(([v,n],i)=>`<button type="button" data-go="${v}">${ic('i'+i)}${n}</button>`).join('');
 $('mC').innerHTML='<option value="">Otomatis</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
-const WM=[['h','Harian'],['w','Mingguan'],['m','Bulanan'],['d','Selesai'],['b','Papan'],['c','Kalender']];
+const WM=[['h','Harian'],['n','Besok'],['w','Mingguan'],['m','Bulanan'],['d','Selesai'],['b','Papan'],['c','Kalender']];
 const SEG=(a,cur,act)=>a.map(([k,n])=>`<button type="button" data-a="${act}" data-id="${k}" aria-pressed="${k===cur}">${n}</button>`).join('');
 const PER=(p,c,now)=>`<button class="ico" data-a="${c}" data-id="-1" aria-label="Sebelumnya">${ic('l')}</button><b>${esc(p.label)}</b>${now?'':`<button data-a="${c}" data-id="0">Kini</button>`}<button class="ico" data-a="${c}" data-id="1" aria-label="Berikutnya">${ic('r')}</button>`;
 function go(v){edFlush();if(location.hash==='#'+v){U.cp=U.cn=null;route()}else location.hash=v}
@@ -407,6 +410,7 @@ function vHome(ts){
   $('intro').hidden=['tasks','habits','notes','links','money','projects'].some(c=>Object.keys(S[c]).length);
   const td=ts.filter(t=>isH(t)&&(t.d===k||t.s!=2&&(!t.d||t.d<k)));
   $('hT').innerHTML=TASKS(td.slice(0,30),'Belum ada pekerjaan untuk hari ini.');
+  $('hB').innerHTML=TASKS(ts.filter(t=>isH(t)&&t.d===key(plus(1))),'Belum ada rencana. Tulis "besok rapat jam 9" di atas, atau ketuk Susun.',false);
   const ms=list('money').filter(e=>e.d===k);
   $('hM').innerHTML=ms.length?`<div class="big">${rp(sum(ms))}</div>${SPLIT(ms)}${ms.reverse().slice(0,5).map(e=>MON(e)).join('')}`:'<p class="empty">Belum ada pengeluaran. Tulis misalnya "bensin 30rb" di atas.</p>';
   const pj=projects().filter(p=>!p.s);$('hPc').hidden=!pj.length;$('hP').innerHTML=pj.slice(0,4).map(p=>{const q=progress(p).pc;return`<button class="wk" data-a="opP" data-id="${esc(p.id)}" data-n="${esc(p.n)}"><span>${esc(p.n)}<em style="font-style:normal">${q}%</em></span>${PB(q,100)}</button>`}).join('');
@@ -425,8 +429,8 @@ let cm=new Date(), sel=key();
 function vWork(ts){
   const m=U.wm,k=key();$('wSeg').innerHTML=SEG(WM,m,'wm');
   const isP='hwm'.includes(m),p=isP?per(m,U.wa):null;
-  $('wPer').hidden=!isP;$('fT').hidden=!isP&&m!=='b';$('qD').hidden=m!=='d';
-  $('qT').placeholder=m==='w'?'Target minggu ini':m==='m'?'Target bulan ini':'Pekerjaan baru';
+  $('wPer').hidden=!isP;$('fT').hidden=!isP&&!'bn'.includes(m);$('qD').hidden=m!=='d';
+  $('qT').placeholder=m==='w'?'Target minggu ini':m==='m'?'Target bulan ini':m==='n'?'Contoh: rapat jam 9':'Pekerjaan baru';
   if(isP)$('wPer').innerHTML=PER(p,'wn',inside(p,k));
   let h='';
   if(m==='h'){
@@ -435,6 +439,11 @@ function vWork(ts){
       if(o.length)h+=`<section class="card">${GRP('Tertinggal dari hari sebelumnya',o.length,TASKS(o,''))}<button class="sec" data-a="carry" style="margin-top:8px">Pindahkan semua ke hari ini</button></section>`;
       if(n.length)h+=`<section class="card">${GRP('Tanpa tanggal',n.length,TASKS(n,''))}</section>`}
     h=`<section class="card">${GRP('Daftar kerja',cnt(a),PB(a.filter(t=>t.s==2).length,a.length)+TASKS(a,'Belum ada pekerjaan di tanggal ini.',false))}</section>`+h;
+  }else if(m==='n'){
+    const n=key(plus(1)),a=ts.filter(t=>isH(t)&&t.d===n),o=ts.filter(t=>isH(t)&&t.s!=2&&(!t.d||t.d<=k)),g=ts.filter(t=>t.s!=2&&(t.k==='w'&&inside(per('w',n),t.d)||t.k==='m'&&inside(per('m',n),t.d)));
+    h=`<section class="card">${GRP(`Besok, ${fmt(parse(n),{weekday:'long',day:'numeric',month:'long'})}`,a.length?`${a.length} pekerjaan`:'',TASKS(a,'Belum ada rencana. Tulis di atas, atau ambil dari yang belum selesai di bawah.',false))}</section>`;
+    if(o.length)h+=`<section class="card">${GRP('Belum selesai',o.length,TASKS(o,'',true,true))}${o.length>1?'<button class="sec" data-a="tmwAll" style="margin-top:8px">Pindahkan semua ke besok</button>':''}</section>`;
+    if(g.length)h+=`<section class="card">${GRP('Target yang masih terbuka',g.length,TASKS(g,''))}</section>`;
   }else if(m==='w'){
     const g=ts.filter(t=>t.k==='w'&&inside(p,t.d));
     h=`<section class="card">${GRP('Target minggu ini',cnt(g),PB(g.filter(t=>t.s==2).length,g.length)+TASKS(g,'Belum ada target minggu ini.',false))}</section><section class="card">`+Array.from({length:7},(_,i)=>{const d=key(plus(i,parse(p.a))),a=ts.filter(t=>isH(t)&&t.d===d);return GRP(`${fmt(parse(d),{weekday:'long',day:'numeric',month:'short'})}${d===k?' (hari ini)':''}`,cnt(a),a.length?TASKS(a,'',false):'<p class="empty">Kosong</p>')}).join('')+'</section>';
@@ -519,7 +528,7 @@ function budget(){const g=+pref().bud;if(!g)return'<section class="card"><div cl
   return`<section class="card">${GRP('Anggaran bulan ini',`${rp(s)} dari ${rp(g)}`,PB(s,g,s>g)+`<p style="padding-top:8px">${left<0?`<span class="late">Sudah lewat ${rp(-left)}.</span>`:`Sisa ${rp(left)}. Batas aman hari ini ${rp(safe)}${td?`, sudah terpakai ${rp(td)}`:''}.`}${left>=0&&el>=5&&pr>g?` <span class="late">Dengan laju sekarang, akhir bulan mencapai ${rp(pr)}.</span>`:''}</p>`)}</section>`}
 function vMoney(){
   const m=U.mm,p=per(m,U.ma),k=key(),all=list('money'),ms=all.filter(e=>inside(p,e.d));
-  $('mSeg').innerHTML=SEG(WM.slice(0,3),m,'mm');$('mPer').innerHTML=PER(p,'mn',inside(p,k));
+  $('mSeg').innerHTML=SEG(WM.filter(x=>'hwm'.includes(x[0])),m,'mm');$('mPer').innerHTML=PER(p,'mn',inside(p,k));
   let h='';
   if(ms.length){
     const c=conclude(ms,p,m),tot=sum(ms);
@@ -655,7 +664,7 @@ const DL={dT:['tasks','Pekerjaan dihapus'],dM:['money','Pengeluaran dihapus'],dP
 function open(dlg,id,pre={}){
   if(!ready)return;
   const v={...(id&&DL[dlg]?S[DL[dlg][0]][id]:{}),...pre};cur={dlg,id};
-  if(dlg==='dT'){$('tT').value=v.t||'';$('tK').value=v.k||'h';$('tP').value=v.p||'';$('tD').value=v.d||'';$('tS').value=v.s|0;$('tC').value=v.c||'';$('tH').checked=!!v.hi;$('tB').value=nf(bob(v.w));$('tR').value=v.pr??50;tVis()}
+  if(dlg==='dT'){$('tT').value=v.t||'';$('tK').value=v.k||'h';$('tP').value=v.p||'';$('tD').value=v.d||'';$('tJ').value=v.j||'';$('tS').value=v.s|0;$('tC').value=v.c||'';$('tH').checked=!!v.hi;$('tB').value=nf(bob(v.w));$('tR').value=v.pr??50;tVis()}
   if(dlg==='dM'){$('mN').value=v.n||'';$('mA').value=v.a?Math.round(v.a).toLocaleString('id-ID'):'';$('mD').value=v.d||key();$('mC').value=v.m?v.c:'';$('mV').value=v.m&&v.v!==2?String(v.v):'';$('mJ').value=v.p||'';$('mE').hidden=true}
   if(dlg==='dP'){$('pN').value=v.n||'';$('pD').value=v.d||'';$('pB').value=v.g?v.g.toLocaleString('id-ID'):'';$('pS').value=v.s|0;$('pE').hidden=true;$('pK').checked=!v.nk;$('pX').value='Kosong';$('pXl').hidden=!!id}
   if(dlg==='dG'){const g=S.projects[U.cp]?.tg?.[id]||{};$('gN').value=g.n||'';$('gV').value=id!=null?nf(g.v):'';$('gT').value=id!=null?nf(g.t):'';$('gU').value=g.u||'';$('gB').value=nf(bob(g.w));$('gS').value=g.s?nf(g.s):'';$('gE').hidden=true}
@@ -671,7 +680,7 @@ const endOf=(k,d)=>k==='h'?d:per(k,d||key()).b;
 const pname=s=>{s=s.trim();const p=projects().find(x=>norm(x.n)===norm(s));return p&&norm(s)?p.n:s};
 const tplP=x=>{const t=PTPL[x]||{};return{tg:(t.tg||[]).map(([n,g,u])=>({n,t:g,u,v:0,s:0,w:1})),b:(t.c||[]).map(x=>({k:'c',x}))}};
 const SAVE={
-  dT(id){const o=S.tasks[id]||{o:Date.now()},t=$('tT').value.trim(),k=$('tK').value,s=+$('tS').value;if(!t)return false;write('tasks',id||uid(),{...o,t,k,d:endOf(k,$('tD').value),p:pname($('tP').value),s,w:wIn('tB'),pr:s===1?lim(Math.round(+$('tR').value)||0,0,100):o.pr??'',c:$('tC').value.trim(),hi:$('tH').checked,f:s==2?(o.s==2&&o.f)||key():''})},
+  dT(id){const o=S.tasks[id]||{o:Date.now()},t=$('tT').value.trim(),k=$('tK').value,s=+$('tS').value;if(!t)return false;write('tasks',id||uid(),{...o,t,k,d:endOf(k,$('tD').value),j:$('tJ').value,p:pname($('tP').value),s,w:wIn('tB'),pr:s===1?lim(Math.round(+$('tR').value)||0,0,100):o.pr??'',c:$('tC').value.trim(),hi:$('tH').checked,f:s==2?(o.s==2&&o.f)||key():''})},
   dM(id){const n=$('mN').value.trim(),a=amount($('mA').value);if(!n)return false;if(!a||!$('mD').value){$('mE').hidden=false;return false}
     const j=judge(n),c=$('mC').value,v=$('mV').value;const r=RULE.find(x=>x[0]===c);
     write('money',id||uid(),{...(S.money[id]||{o:Date.now()}),n,a:a.a,d:$('mD').value,p:pname($('mJ').value),c:c||j.c,v:v!==''?+v:c?(r?r[1]:2):j.v,m:c||v!==''?1:0})},
@@ -710,6 +719,9 @@ const ACT={
   wm:id=>{U.wm=id;render()},wn:n=>{U.wa=+n?shift(U.wm,U.wa,+n):key();render()},toW:id=>{U.wm='w';U.wa=id;render();scrollTo(0,0)},
   mm:id=>{U.mm=id;render()},mn:n=>{U.ma=+n?shift(U.mm,U.ma,+n):key();render()},mf:v=>{U.mf=+v;render()},toD:d=>{U.mm='h';U.ma=d;render();scrollTo(0,0)},
   vd:id=>{const e=S.money[id];write('money',id,{...e,v:vv(e)===1?0:1,m:1})},
+  toN:()=>{U.wm='n';go('pekerjaan')},
+  tmw:id=>{const t=S.tasks[id],d=key(plus(1));write('tasks',id,{...t,d});toast('Dipindahkan ke besok.',()=>S.tasks[id]&&write('tasks',id,{...S.tasks[id],d:t.d}))},
+  tmwAll:()=>{const k=key(),d=key(plus(1)),a=list('tasks').filter(t=>isH(t)&&t.s!=2&&(!t.d||t.d<=k));many(()=>a.forEach(t=>write('tasks',t.id,{...S.tasks[t.id],d})));toast(`${a.length} pekerjaan dipindahkan ke besok.`,()=>many(()=>a.forEach(t=>S.tasks[t.id]&&write('tasks',t.id,{...S.tasks[t.id],d:t.d}))))},
   carry:()=>{const k=key(),a=list('tasks').filter(t=>isH(t)&&t.d&&t.d<k&&t.s!=2);many(()=>a.forEach(t=>write('tasks',t.id,{...S.tasks[t.id],d:k})));toast(`${a.length} pekerjaan dipindahkan.`,()=>many(()=>a.forEach(t=>S.tasks[t.id]&&write('tasks',t.id,{...S.tasks[t.id],d:t.d}))))},
   cal:n=>{cm=new Date(cm.getFullYear(),cm.getMonth()+ +n,1);render()},day:id=>{sel=id;render()},addD:()=>open('dT',null,{d:sel}),
   opP:(id,b)=>{if(!id){id=uid();write('projects',id,{n:b.dataset.n,d:'',g:0,s:0,o:Date.now()})}openProj(id)},bkP:()=>{edFlush();ed=null;U.cp=null;render()},
@@ -719,13 +731,18 @@ const ACT={
   rmN:id=>{edFlush();ed=null;U.cn=null;remove('notes',id,'Halaman dihapus')}
 };
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);const b=e.target.closest('[data-a]');if(b&&ready)ACT[b.dataset.a](b.dataset.id,b)});
-$('fab').onclick=()=>({beranda:()=>open('dT',null,{d:key()}),pekerjaan:()=>open('dT',null,U.wm==='c'?{d:sel}:'hwm'.includes(U.wm)?{k:U.wm,d:U.wa}:{d:key()}),project:()=>U.cp?ACT.pT():open('dP'),uang:()=>open('dM',null,{d:U.mm==='h'?U.ma:key()}),catatan:()=>newNote()})[U.v]();
-const addTask=(t,k='h',d=key())=>write('tasks',uid(),{t,k,s:0,p:'',d:endOf(k,d),c:'',hi:false,o:Date.now()});
-const hint=(q,p,auto)=>{const v=$(q).value.trim(),a=v&&amount(v),el=$(p);el.hidden=!v||(auto&&!(a&&a.sure&&a.n));if(el.hidden)return;if(!a){el.textContent='Tambahkan jumlahnya, misalnya 18rb.';return}const j=judge(a.n);el.textContent=`Pengeluaran ${rp(a.a)}, ${j.c}, ${VN[j.v].toLowerCase()}`};
+$('fab').onclick=()=>({beranda:()=>open('dT',null,{d:key()}),pekerjaan:()=>open('dT',null,U.wm==='c'?{d:sel}:'hwm'.includes(U.wm)?{k:U.wm,d:U.wa}:{d:key(plus(U.wm==='n'?1:0))}),project:()=>U.cp?ACT.pT():open('dP'),uang:()=>open('dM',null,{d:U.mm==='h'?U.ma:key()}),catatan:()=>newNote()})[U.v]();
+// "rapat jam 9.30" atau "09.30 rapat" -> judul dan jam
+function clockIn(t){const m=/(?:^|\s)(?:jam|pukul)\s+(\d{1,2})(?:[.:](\d{2}))?(?:\s+(pagi|siang|sore|malam))?(?=\s|$)/i.exec(t)||/^(\d{1,2})[.:](\d{2})(?=\s)/.exec(t);if(!m)return{t,j:''};
+  let h=+m[1];const n=+(m[2]||0),w=(m[3]||'').toLowerCase();if(h<12&&(w==='sore'||w==='malam'||w==='siang'&&h<10))h+=12;else if(h===12&&w==='malam')h=0;const x=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim();
+  return h>23||n>59||!x?{t,j:''}:{t:x,j:`${String(h).padStart(2,'0')}:${String(n).padStart(2,'0')}`}}
+const addTask=(v,k='h',d=key())=>{const{t,j}=k==='h'?clockIn(v):{t:v,j:''};write('tasks',uid(),{t,j,k,s:0,p:'',d:endOf(k,d),c:'',hi:false,o:Date.now()})};
+const BSK=/^besok\s+|\s+besok$/i; // "besok ..." selalu rencana, bukan pengeluaran hari ini
+const hint=(q,p,auto)=>{const v=$(q).value.trim(),a=v&&amount(v),el=$(p);el.hidden=!v||(auto&&(BSK.test(v)||!(a&&a.sure&&a.n)));if(el.hidden)return;if(!a){el.textContent='Tambahkan jumlahnya, misalnya 18rb.';return}const j=judge(a.n);el.textContent=`Pengeluaran ${rp(a.a)}, ${j.c}, ${VN[j.v].toLowerCase()}`};
 $('qQ').oninput=()=>hint('qQ','qP',true);$('qM').oninput=()=>hint('qM','mP');
-$('fQ').onsubmit=e=>{e.preventDefault();const v=$('qQ').value.trim();if(!v)return;const a=amount(v);if(a&&a.sure&&a.n){addMoney(a.n,a.a,key());toast('Dicatat sebagai pengeluaran.')}else addTask(v);$('qQ').value='';$('qP').hidden=true};
+$('fQ').onsubmit=e=>{e.preventDefault();const v=$('qQ').value.trim();if(!v)return;const a=!BSK.test(v)&&amount(v);if(a&&a.sure&&a.n){addMoney(a.n,a.a,key());toast('Dicatat sebagai pengeluaran.')}else{const x=v.replace(BSK,'');if(x!==v&&x){addTask(x,'h',key(plus(1)));toast('Masuk ke rencana besok.')}else addTask(v)}$('qQ').value='';$('qP').hidden=true};
 $('fM').onsubmit=e=>{e.preventDefault();const a=amount($('qM').value);if(!a){if($('qM').value.trim())hint('qM','mP');return}addMoney(a.n,a.a,U.mm==='h'?U.ma:key());if(U.mm!=='h'&&!inside(per(U.mm,U.ma),key()))toast('Dicatat untuk hari ini.');$('qM').value='';$('mP').hidden=true};
-$('fT').onsubmit=e=>{e.preventDefault();const t=$('qT').value.trim();if(!t)return;'hwm'.includes(U.wm)?addTask(t,U.wm,U.wa):addTask(t);$('qT').value=''};
+$('fT').onsubmit=e=>{e.preventDefault();const t=$('qT').value.trim();if(!t)return;'hwm'.includes(U.wm)?addTask(t,U.wm,U.wa):addTask(t,'h',key(plus(U.wm==='n'?1:0)));$('qT').value=''};
 $('fH').onsubmit=e=>{e.preventDefault();const n=$('qH').value.trim();if(!n)return;write('habits',uid(),{n,days:{},o:Date.now()});$('qH').value=''};
 $('qD').oninput=()=>render();
 
@@ -757,7 +774,7 @@ addEventListener('hashchange',route);
 /* ---------- contoh, hanya bila diminta ---------- */
 $('demo').onclick=()=>{const n=Date.now(),D=k=>key(plus(k)),H=a=>Object.fromEntries(a.map(i=>[D(-i),1]));let i=0;
   many(()=>{
-  [['Balas email pelanggan',2,'',0],['Tulis draf proposal',1,'Website toko',0,'h',1],['Cek stok barang',0,'',0],['Rapat tim',0,'',1],['Foto produk',0,'Website toko',2],['Kirim laporan',2,'',-1],['Rapikan arsip',2,'',-2],['Selesaikan halaman depan',0,'Website toko',0,'w'],['Tutup buku keuangan',0,'',0,'m']].forEach(([t,s,p,d,k='h',hi])=>write('tasks',uid(),{t,s,p,k,d:endOf(k,D(d)),c:'',hi:!!hi,f:s==2?D(d):'',o:n+i++}));
+  [['Balas email pelanggan',2,'',0],['Tulis draf proposal',1,'Website toko',0,'h',1],['Cek stok barang',0,'',0],['Rapat tim',0,'',1,'h',0,'09:00'],['Foto produk',0,'Website toko',2],['Kirim laporan',2,'',-1],['Rapikan arsip',2,'',-2],['Selesaikan halaman depan',0,'Website toko',0,'w'],['Tutup buku keuangan',0,'',0,'m']].forEach(([t,s,p,d,k='h',hi,j=''])=>write('tasks',uid(),{t,s,p,k,j,d:endOf(k,D(d)),c:'',hi:!!hi,f:s==2?D(d):'',o:n+i++}));
   write('projects',uid(),{n:'Website toko',d:D(20),g:1500000,s:0,tg:[{n:'Pelanggan pertama',t:20,v:5,s:0,u:'orang',w:2}],b:[{k:'h',x:'Tujuan'},{k:'p',x:'Pelanggan bisa memesan langsung dari HP.'},{k:'c',x:'Beli domain',c:1},{k:'c',x:'Pilih warna dan logo'}],o:n});
   [['makan siang',22000,0],['kopi susu',18000,0],['bensin',30000,0],['belanja sayur di pasar',65000,-1],['kopi susu',18000,-1],['token listrik',100000,-2],['nonton bioskop',50000,-2],['makan malam',25000,-3],['domain',165000,-3,'Website toko'],['kopi susu',18000,-4],['bayar titipan',40000,-1]].forEach(([x,a,d,p=''])=>{const j=judge(x);write('money',uid(),{n:x,a,c:j.c,v:j.v,m:0,d:D(d),p,o:n+i++})});
   [['Olahraga 20 menit',[1,2,3,5]],['Baca 10 halaman',[0,1,2,3,4,6]]].forEach(([x,a])=>write('habits',uid(),{n:x,days:H(a),o:n+i++}));
@@ -770,7 +787,7 @@ $('stars').innerHTML=Array.from({length:70},(_,i)=>`<circle cx="${i*397%1440}" c
 $('palms').innerHTML=[[70,478,1.25],[150,494,.9],[1330,470,1.2],[1395,494,.85],[560,488,.6],[792,470,.5]].map(([x,y,s])=>`<g transform="translate(${x} ${y})scale(${s})"><path d="M-4 40C2 0 2-50 10-92l6 1C10-50 10 0 6 40z" fill="#3b2a1d"/><g style="fill:var(--t4)">${[-165,-130,-95,-55,-20,20].map(a=>`<path transform="translate(13 -92)rotate(${a})" d="M0 0C20-16 48-12 66 12 44 2 22 4 0 5z"/>`).join('')}</g></g>`).join('');
 
 /* ---------- isian dan posisi bertahan saat versi baru dimuat ---------- */
-const FLD=['qQ','qT','qM','qH','tT','tK','tP','tD','tS','tC','mN','mA','mD','mC','mV','mJ','tB','tR','gN','gV','gT','gU','gB','gS','pX','pN','pD','pB','pS','lN','lU','hN','sN','sF','sB','sG'], hot=window.claude?.hot;
+const FLD=['qQ','qT','qM','qH','tT','tK','tP','tD','tJ','tS','tC','mN','mA','mD','mC','mV','mJ','tB','tR','gN','gV','gT','gU','gB','gS','pX','pN','pD','pB','pS','lN','lU','hN','sN','sF','sB','sG'], hot=window.claude?.hot;
 hot?.snapshot?.(()=>{edFlush();return{v:Object.fromEntries(FLD.map(i=>[i,$(i).value])),h:$('tH').checked,dlg:cur&&$(cur.dlg).open?cur:null,u:{...U}}});
 const back=d=>{if(!d?.v)return;const go=()=>{if(!ready)return setTimeout(go,200);if(d.u){Object.assign(U,d.u);render();edOpen()}if(d.dlg)open(d.dlg.dlg,d.dlg.id);FLD.forEach(i=>{if(d.v[i]!=null&&(i[0]==='q'||d.dlg))$(i).value=d.v[i]});if(d.dlg)$('tH').checked=d.h};go()};
 if(hot?.ready)hot.ready(back);else back(hot?.data);

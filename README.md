@@ -1,6 +1,6 @@
 # my-workspace
 
-Aplikasi workspace pribadi untuk HP dan komputer: pekerjaan harian, mingguan, bulanan, dan selesai; project; pengeluaran dengan rekap otomatis; dan halaman catatan berblok.
+Aplikasi workspace pribadi untuk HP dan komputer: pekerjaan harian, rencana besok, mingguan, bulanan, dan selesai; project; pengeluaran dengan rekap otomatis; dan halaman catatan berblok.
 
 ## Memakai
 
