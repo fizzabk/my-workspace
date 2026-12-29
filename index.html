@@ -238,7 +238,7 @@ async function boot(){
     if(db){
       const seen=new Set(); let bad=false;
       COLS.forEach(c=>db.collection(c).onSnapshot(s=>{
-        if(!ready&&s.metadata?.fromCache&&!s.docs.length)return;
+        if(!ready&&s.metadata?.fromCache)return;
         take(c,s);seen.add(c);
         if(seen.size===COLS.length&&!ready&&!bad){clearTimeout(slow);start('Tersimpan otomatis di akun Claude Anda.')}
       },()=>{bad=true;clearTimeout(slow);$('stat').textContent='Data tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.'}));
