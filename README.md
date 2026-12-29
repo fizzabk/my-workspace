@@ -16,3 +16,13 @@ Aplikasi workspace pribadi untuk HP dan komputer: pekerjaan harian, mingguan, bu
 ## Penilaian perlu / tidak perlu
 
 Berdasarkan kata kunci di tabel `RULE` pada `index.html`. Kalau penilaian diubah lewat ketukan, catatan berikutnya dengan nama yang sama mengikuti pilihan itu.
+
+## Rumus kemajuan project
+
+`persen = jumlah (bobot x kemajuan) / jumlah bobot`, untuk semua komponen project:
+
+- Pekerjaan: rencana 0%, dikerjakan sesuai isian (bawaan 50%), selesai 100%.
+- Target angka: `(sekarang - awal) / (target - awal)`, dibatasi 0-100%.
+- Checklist di catatan project: 0% atau 100%, bobot 1. Bisa dimatikan per project.
+
+Bobot bawaan 1. Angka 100% hanya muncul bila semua komponen yang berbobot sudah selesai.
