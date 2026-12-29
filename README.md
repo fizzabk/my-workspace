@@ -32,3 +32,8 @@ Bobot bawaan 1. Angka 100% hanya muncul bila semua komponen yang berbobot sudah 
 - Hanya APK yang bisa berbunyi. Halaman web menghitung daftar pengingat 60 hari ke depan dan `Reminders.java` memasang alarm untuk yang terdekat satu per satu, termasuk setelah HP dinyalakan ulang. Buka aplikasi sesekali supaya daftarnya diperbarui.
 - Jadwal sholat dihitung di perangkat: Subuh 20 derajat, Isya 18 derajat, Ashar mazhab Syafii, ihtiyat 2 menit, Imsak 10 menit sebelum Subuh. Bisa berbeda 1-2 menit dari jadwal resmi setempat.
 - Lokasi dari HP dibulatkan (sekitar 1 km) dan hanya disimpan di HP itu.
+
+## Beranda dan Jaringan
+
+- Beranda: pekerjaan hari ini dan catatan terbaru di atas, lalu kotak menu per tema (Pekerjaan, Jaringan Site OBI, Keuangan, Pribadi). Jadwal sholat, rokok, kebiasaan, fokus, dan pintasan ada di halaman Pribadi.
+- Jaringan: unit dan channel radio, jalur fiber optic, dan data core di dalam tiap jalur. Warna tube dan core mengikuti urutan TIA-598 (12 warna), jumlah core per tube bisa diubah.
